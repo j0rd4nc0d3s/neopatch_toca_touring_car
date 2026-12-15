@@ -12,7 +12,7 @@ void ws_scale_column0(float m[16], float k);           /* m[0], m[4], m[8], m[12
 int  ws_unscale_x(int x_wide);                          /* x laid out proportionally at 854 -> its 640 value */
 int  ws_anchor_x(int x640, int w);
 void ws_scale_basis_x(uint8_t *ebp, float k);          /* billboard routine 0x487b0e: floats at ebp-0x4c, -0x3c, -0x2c *= k */
-int  ws_enum_keep(int w, int h, int bpp);               /* 0 for 854x480 at 8 bpp (menus must stay 640x480), else 1 */                      /* + 0 / 107 / 214 by the third the centre falls in */
+int  ws_enum_keep(int w, int h, int bpp, uint32_t *seen); /* exact mode whitelist, each mode once; see widescreen.c */                      /* + 0 / 107 / 214 by the third the centre falls in */
 
 /* Hooks (called from patch-table stubs, only on the 1.1a exe). */
 void ws_on_camera(TfRegs *r);       /* 0x47a7e5: camera matrix just copied to 0x4b98e0 */

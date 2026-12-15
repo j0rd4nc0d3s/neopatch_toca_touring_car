@@ -277,9 +277,23 @@ int main(void)
         ws_scale_basis_x(frame + 0x100, 0.75f);
         CHECK(*f4c == 0.75f && *f3c == 1.5f && *f2c == 3.0f && *other == 8.0f,
               "ws_scale_basis_x scales only the three x entries of the billboard basis");
-        CHECK(ws_enum_keep(854, 480, 8) == 0 && ws_enum_keep(854, 480, 16) == 1 && ws_enum_keep(640, 480, 8) == 1 &&
-              ws_enum_keep(320, 240, 8) == 1 && ws_enum_keep(512, 384, 8) == 1,
-              "ws_enum_keep: 854x480 is hidden from the 8-bit (menu) list only");
+        {
+            uint32_t seen = 0;
+            CHECK(ws_enum_keep(320, 240, 8, &seen) == 1 && ws_enum_keep(512, 384, 8, &seen) == 1 &&
+                  ws_enum_keep(640, 480, 8, &seen) == 1, "enum filter: 320x240, 512x384, 640x480 at 8 bpp are kept once");
+            CHECK(ws_enum_keep(640, 480, 8, &seen) == 0 && ws_enum_keep(640, 480, 8, &seen) == 0,
+                  "enum filter: the same mode again (another refresh rate) is dropped, so the 20-slot table is not flooded");
+            CHECK(ws_enum_keep(854, 480, 8, &seen) == 0, "enum filter: 854x480 is hidden from the 8-bit (menu) list");
+            CHECK(ws_enum_keep(720, 480, 8, &seen) == 0 && ws_enum_keep(720, 480, 16, &seen) == 0 &&
+                  ws_enum_keep(800, 600, 16, &seen) == 0 && ws_enum_keep(1280, 720, 8, &seen) == 0 &&
+                  ws_enum_keep(640, 400, 8, &seen) == 0 && ws_enum_keep(320, 200, 8, &seen) == 0,
+                  "enum filter: any other size (720x480 ...) is dropped");
+            CHECK(ws_enum_keep(640, 480, 16, &seen) == 1 && ws_enum_keep(854, 480, 16, &seen) == 1 &&
+                  ws_enum_keep(854, 480, 16, &seen) == 0 && ws_enum_keep(512, 384, 16, &seen) == 1,
+                  "enum filter: the 16-bit list keeps 640x480 and 854x480 once each");
+            CHECK(ws_enum_keep(640, 480, 32, &seen) == 0 && ws_enum_keep(640, 480, 0, &seen) == 0,
+                  "enum filter: other bit depths are left to the game (dropped here)");
+        }
     }
 
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");

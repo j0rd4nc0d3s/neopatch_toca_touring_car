@@ -43,9 +43,21 @@ void ws_scale_basis_x(uint8_t *ebp, float k)
     *(float *)(ebp - 0x2c) *= k;
 }
 
-int ws_enum_keep(int w, int h, int bpp)
+/* The game keeps the first 20 enumerated modes per bit depth and expects 320x240, 512x384 and 640x480 first, but
+ * dgVoodoo lists every size once per refresh rate and offers many more sizes. Keep exactly the sizes the game
+ * handles, each once: 8 bpp (menus) 320x240, 512x384, 640x480; 16 bpp (races) those plus 854x480. */
+int ws_enum_keep(int w, int h, int bpp, uint32_t *seen)
 {
-    return !(w == WS_WIDTH && h == 480 && bpp == 8);
+    static const struct { int w, h; } sizes[] = {{320, 240}, {512, 384}, {640, 480}, {WS_WIDTH, 480}};
+    int i, d;
+    uint32_t bit;
+    if (bpp == 8) d = 0; else if (bpp == 16) d = 1; else return 0;
+    for (i = 0; i < 4 && !(sizes[i].w == w && sizes[i].h == h); i++) {}
+    if (i == 4 || (i == 3 && d == 0)) return 0;
+    bit = 1u << (i * 2 + d);
+    if (*seen & bit) return 0;
+    *seen |= bit;
+    return 1;
 }
 
 #if defined(_WIN32)
@@ -99,21 +111,24 @@ void ws_on_sprite_basis(TfRegs *r)
 }
 
 /* DDSURFACEDESC at [esp+4]: +8 height, +0xc width, +0x54 bits per pixel. The 8-bit list is only used by the menus,
- * which must stay 640x480 (dgVoodoo then centres them); a bpp of 0 makes the callback skip the entry. */
+ * which must stay 640x480 (dgVoodoo then centres them); a bpp of 0 makes the callback skip the entry. Only exact
+ * sizes pass (ws_enum_keep), because the slot patch lets any width with height 480 through the game's own filter. */
 void ws_on_enum_mode(TfRegs *r)
 {
-    static int logged;
+    static uint32_t seen;
+    static int dropped;
     uint8_t *d = *(uint8_t **)(uintptr_t)(r->esp + 4);
     int h, w, bpp;
     if (!d) return;
     h = *(int *)(d + 8); w = *(int *)(d + 0xc); bpp = *(int *)(d + 0x54);
-    if (logged < 48) {
-        char l[96];
-        logged++;
-        snprintf(l, sizeof l, "enum mode %dx%dx%d%s\r\n", w, h, bpp, ws_enum_keep(w, h, bpp) ? "" : "  (hidden from the menu list)");
+    if (ws_enum_keep(w, h, bpp, &seen)) {
+        char l[64];
+        snprintf(l, sizeof l, "enum mode %dx%dx%d kept\r\n", w, h, bpp);
         tf_log_str(l);
+    } else {
+        *(int *)(d + 0x54) = 0;    /* neither 8 nor 16: the callback skips the entry */
+        if (++dropped == 1) tf_log_str("enum mode: other sizes, duplicates and 854x480 at 8 bpp are hidden from the game\r\n");
     }
-    if (!ws_enum_keep(w, h, bpp)) *(int *)(d + 0x54) = 0;
 }
 
 /* Screen rects laid out proportionally to the width (the single-player HUD). */

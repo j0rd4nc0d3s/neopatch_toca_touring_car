@@ -63,3 +63,7 @@ already in 640 units; then `x = x640 + {0, 107, 214}` by the third of 640 the re
   floats right after they are stored (hook 0x487d0f, only while the 854 viewport is active).
 - The menus use the 8-bit mode list, index 2 (0x468348). dgVoodoo's list put 854x480 there, so the callback entry
   (hook 0x49f67d) hides 854x480 at 8 bpp: the menus run at 640x480 and dgVoodoo centres them.
+- Found with in-game logs: dgVoodoo enumerates every size once per refresh rate (640x480 seven times, 720x480 six...)
+  and offers 720x480, 800x600, ... The game keeps the first 20 modes per depth, so the table filled with duplicates
+  before 854x480 and the High preset lookup failed (-> last entry, 720x480). The hook now keeps only 320x240,
+  512x384, 640x480 (8 bpp) plus 854x480 (16 bpp), each once.
