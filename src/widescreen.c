@@ -60,6 +60,7 @@ int ws_enum_keep(int w, int h, int bpp, uint32_t *seen)
 #if defined(_WIN32)
 #include <stdio.h>
 void tf_log_str(const char *s);   /* portio.c */
+int tf_opt_horplus(void);         /* portio.c: HorPlus key of toca_fix.ini, default 1 */
 /* ---- game-side hooks (32-bit Windows only: they read and write the game's own memory) ---- */
 static int mode_width(void)
 {
@@ -73,6 +74,7 @@ static int mode_width(void)
  * The hook sits on `lea reg,[ebp-OFF]; push reg; push 3`, so the matrix is at ebp-OFF. */
 static void scale_local_proj(const TfRegs *r, unsigned off)
 {
+    if (!tf_opt_horplus()) return;   /* diagnostic: 854 mode without the horizontal compensation */
     ws_scale_proj_for_mode((float *)(uintptr_t)(r->ebp - off), mode_width());
 }
 

@@ -81,9 +81,11 @@ static void logf_(const char *fmt, ...)
 
 /* Used by hooks in other files. */
 void tf_log_str(const char *s) { logf_("%s", s); }
+int tf_opt_horplus(void) { return g_opt_horplus; }
 
 /* Options from toca_fix.ini (next to the exe). All default to 0 = off. */
 static int g_opt_log;       /* Log=1          : write toca_portio*.log and toca_files.log      */
+static int g_opt_horplus = 1; /* HorPlus=0 : diagnostic, keep the 854 mode but do not scale the projection */
 static int g_opt_discless;  /* DisclessMode=1 : answer "CD-ROM" for the ".:\" pseudo drive    */
 
 static void write_summary(void)
@@ -662,6 +664,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         snprintf(ini, sizeof ini, "%s\\toca_fix.ini", g_dir);
         g_opt_log      = GetPrivateProfileIntA("toca-fix", "Log", 0, ini) != 0;
         g_opt_discless = GetPrivateProfileIntA("toca-fix", "DisclessMode", 0, ini) != 0;
+        g_opt_horplus  = GetPrivateProfileIntA("toca-fix", "HorPlus", 1, ini) != 0;
 
         if (g_opt_log) {
             snprintf(path, sizeof path, "%s\\" LOG_NAME, g_dir);
