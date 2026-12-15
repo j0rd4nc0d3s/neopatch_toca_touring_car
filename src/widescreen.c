@@ -11,10 +11,14 @@
  */
 #include "widescreen.h"
 
-#define CAM_MATRIX   0x4b98e0u   /* 4x4 float camera clip matrix (row vectors), column 0 = clip x */
 #define MODE_PTR     0x4b9ad0u   /* -> current display mode, first dword = width */
 #define CFG_PTR      0x4b0660u   /* -> game config; +0xac == 2 for a two-player (split-screen) race */
 #define WS_K         0.75f
+
+void ws_scale_proj_for_mode(float m[16], int mode_w)
+{
+    if (mode_w == WS_WIDTH) ws_scale_column0(m, WS_K);
+}
 
 void ws_scale_column0(float m[16], float k)
 {
@@ -57,8 +61,6 @@ int ws_enum_keep(int w, int h, int bpp, uint32_t *seen)
 #include <stdio.h>
 void tf_log_str(const char *s);   /* portio.c */
 /* ---- game-side hooks (32-bit Windows only: they read and write the game's own memory) ---- */
-static int g_full;      /* current viewport is full width */
-static int g_cam_wide;  /* the copy at CAM_MATRIX is currently scaled */
 static int g_vp_logged; /* the first viewports are written to the log */
 
 static int mode_width(void)
@@ -67,33 +69,29 @@ static int mode_width(void)
     return mode ? mode[0] : 0;
 }
 
-void ws_on_camera(TfRegs *r)
+/* The race camera matrix is built in a local of three setup functions (0x48ee2d, 0x48f0b5, 0x48f2fa) and handed to
+ * BOTH IDirect3DDevice2::SetTransform(PROJECTION) (the hardware path: light flares, sprites ...) and the copy 0x47a7d0
+ * (the software 3D path). Scaling it once, right before either uses it, keeps every path consistent.
+ * The hook sits on `lea reg,[ebp-OFF]; push reg; push 3`, so the matrix is at ebp-OFF. */
+static void scale_local_proj(const TfRegs *r, unsigned off)
 {
-    (void)r;
-    g_cam_wide = 0;
-    if (g_full) {
-        ws_scale_column0((float *)(uintptr_t)CAM_MATRIX, WS_K);
-        g_cam_wide = 1;
-    }
+    ws_scale_proj_for_mode((float *)(uintptr_t)(r->ebp - off), mode_width());
 }
 
+void ws_on_proj_1(TfRegs *r) { scale_local_proj(r, 0x58); }   /* 0x48f08b */
+void ws_on_proj_2(TfRegs *r) { scale_local_proj(r, 0x40); }   /* 0x48f2cd */
+void ws_on_proj_3(TfRegs *r) { scale_local_proj(r, 0x80); }   /* 0x48f5da */
+
+/* Log only: the first viewports with the game's current mode, to check the 854x480 race. */
 void ws_on_viewport(TfRegs *r)
 {
     /* At the function entry: [esp] = return address, [esp+4] = short vp[4] = {x, y, w, h}. */
     const short *vp = *(const short *const *)(uintptr_t)(r->esp + 4);
-    g_full = vp && vp[2] == WS_WIDTH;
     if (vp && g_vp_logged < 24) {
         char l[160];
-        const int *mode = *(int *const *)(uintptr_t)MODE_PTR;
         g_vp_logged++;
-        snprintf(l, sizeof l, "viewport (%d,%d) %dx%d  full=%d  game mode=%dx%d\r\n", vp[0], vp[1], vp[2], vp[3], g_full,
-                 mode ? mode[0] : -1, mode ? mode[1] : -1);
+        snprintf(l, sizeof l, "viewport (%d,%d) %dx%d  game mode width=%d\r\n", vp[0], vp[1], vp[2], vp[3], mode_width());
         tf_log_str(l);
-    }
-    /* At race load the projection can be copied before the viewport is set and not again: fix the copy in place. */
-    if (g_full != g_cam_wide) {
-        ws_scale_column0((float *)(uintptr_t)CAM_MATRIX, g_full ? WS_K : 1.0f / WS_K);
-        g_cam_wide = g_full;
     }
 }
 
@@ -145,7 +143,9 @@ void ws_on_hud_layout(TfRegs *r)
 }
 #else
 /* Host build (unit tests): the hooks are never called. */
-void ws_on_camera(TfRegs *r) { (void)r; }
+void ws_on_proj_1(TfRegs *r) { (void)r; }
+void ws_on_proj_2(TfRegs *r) { (void)r; }
+void ws_on_proj_3(TfRegs *r) { (void)r; }
 void ws_on_viewport(TfRegs *r) { (void)r; }
 void ws_on_hud_layout(TfRegs *r) { (void)r; }
 void ws_on_enum_mode(TfRegs *r) { (void)r; }

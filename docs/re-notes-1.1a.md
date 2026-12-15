@@ -68,5 +68,9 @@ already in 640 units; then `x = x640 + {0, 107, 214}` by the third of 640 the re
   800x600, ... The game keeps the first 20 modes per depth, so the table filled with duplicates before 854x480 and the
   High preset lookup failed (-> last entry, 720x480). The hook keeps only 320x240, 512x384, 640x480 (8 bpp) plus
   854x480 (16 bpp), each once.
-- OPEN: with a mode other than 640x480 (720x480 and 854x480 both) the car's own light flares are drawn as red streaks
-  ~31 game pixels outside the real tail lights; at 640x480 they are not visible. The routine is not found yet.
+- Light flares: the car-lights routine is 0x436c80 (sole caller 0x446e0b). It queues polygons (0x497080 / 0x442210) that
+  are drawn by the Direct3D hardware path (flush 0x497190, DrawPrimitive), which uses the PROJECTION matrix given to
+  IDirect3DDevice2::SetTransform(3). That same matrix is then passed to 0x47a7d0 (the software camera copy). The three
+  setup sites (0x48f0a5, 0x48f2e8, 0x48f5f4; matrices at ebp-0x58, -0x40, -0x80) are hooked just before the `lea; push;
+  push 3`, scaling column 0 once when the mode is 854 wide. This replaces the old hook on the copy (0x47a7e5).
+  Symptom before: flares ~1.33x further from the centre than the tail lights, seen only in non-640 modes.

@@ -151,7 +151,7 @@ int main(void)
         static const struct { const char *name; uint32_t va; int hook; } want[] = {
             {"ws-mode-filter-max", 0x49f6a7, 0}, {"ws-mode-filter-slot", 0x49f6f7, 0}, {"ws-preset-high", 0x46a0b9, 0}, {"ws-preset-scan", 0x46a0e3, 0},
             {"ws-layout-1", 0x41aebb, 0}, {"ws-layout-2", 0x41b00e, 0}, {"ws-layout-3", 0x41dc1f, 0},
-            {"ws-camera", 0x47a7e5, 1}, {"ws-viewport", 0x48fa83, 1},
+            {"ws-proj-1", 0x48f08b, 1}, {"ws-proj-2", 0x48f2cd, 1}, {"ws-proj-3", 0x48f5da, 1}, {"ws-viewport", 0x48fa83, 1},
             {"ws-hud-exit-1", 0x41ddd8, 1}, {"ws-hud-exit-2", 0x41ddfe, 1},
         };
         const TfBuild *b = tf_find_build(H);
@@ -182,6 +182,24 @@ int main(void)
         }
         memset(m, 0, sizeof m);
         for (i = 0; i < 4; i++) m[i * 5] = 1.0f;
+        {
+            /* the D3D projection and the camera copy come from ONE matrix: scale it once, only in the 854 mode */
+            float p[16];
+            int k;
+            for (k = 0; k < 16; k++) p[k] = (float)(k + 1);
+            ws_scale_proj_for_mode(p, 854);
+            CHECK(p[0] == 0.75f && p[4] == 5 * 0.75f && p[8] == 9 * 0.75f && p[12] == 13 * 0.75f && p[1] == 2.0f && p[5] == 6.0f,
+                  "ws_scale_proj_for_mode(854) scales column 0 only");
+            for (k = 0; k < 16; k++) p[k] = (float)(k + 1);
+            ws_scale_proj_for_mode(p, 640); ws_scale_proj_for_mode(p, 720); ws_scale_proj_for_mode(p, 0);
+            CHECK(p[0] == 1.0f && p[4] == 5.0f && p[8] == 9.0f && p[12] == 13.0f, "ws_scale_proj_for_mode leaves other modes alone");
+            {
+                const TfBuild *bb = tf_find_build("8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba");
+                size_t q; int has = 0;
+                for (q = 0; bb && q < bb->npatches; q++) if (strcmp(bb->patches[q].name, "ws-camera") == 0) has = 1;
+                CHECK(!has, "no separate camera-copy hook (it would scale the already scaled matrix twice)");
+            }
+        }
         ws_scale_column0(m, 0.75f);
         CHECK(m[0] == 0.75f && m[4] == 0.0f && m[5] == 1.0f && m[10] == 1.0f && m[15] == 1.0f,
               "ws_scale_column0 scales only elements 0, 4, 8, 12");
