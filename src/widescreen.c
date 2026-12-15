@@ -37,9 +37,12 @@ int ws_anchor_x(int x640, int w)
 }
 
 #if defined(_WIN32)
+#include <stdio.h>
+void tf_log_str(const char *s);   /* portio.c */
 /* ---- game-side hooks (32-bit Windows only: they read and write the game's own memory) ---- */
 static int g_full;      /* current viewport is full width */
 static int g_cam_wide;  /* the copy at CAM_MATRIX is currently scaled */
+static int g_vp_logged; /* the first viewports are written to the log */
 
 static int mode_width(void)
 {
@@ -62,6 +65,14 @@ void ws_on_viewport(TfRegs *r)
     /* At the function entry: [esp] = return address, [esp+4] = short vp[4] = {x, y, w, h}. */
     const short *vp = *(const short *const *)(uintptr_t)(r->esp + 4);
     g_full = vp && vp[2] == WS_WIDTH;
+    if (vp && g_vp_logged < 24) {
+        char l[160];
+        const int *mode = *(int *const *)(uintptr_t)MODE_PTR;
+        g_vp_logged++;
+        snprintf(l, sizeof l, "viewport (%d,%d) %dx%d  full=%d  game mode=%dx%d\r\n", vp[0], vp[1], vp[2], vp[3], g_full,
+                 mode ? mode[0] : -1, mode ? mode[1] : -1);
+        tf_log_str(l);
+    }
     /* At race load the projection can be copied before the viewport is set and not again: fix the copy in place. */
     if (g_full != g_cam_wide) {
         ws_scale_column0((float *)(uintptr_t)CAM_MATRIX, g_full ? WS_K : 1.0f / WS_K);

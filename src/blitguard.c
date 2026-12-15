@@ -21,39 +21,44 @@ static int peek(uint32_t va, void *out, size_t n)
     return ReadProcessMemory(GetCurrentProcess(), (LPCVOID)(uintptr_t)va, out, n, &got) && got == n;
 }
 
-typedef long (__stdcall *SurfFn)(void *self, void *arg);
+typedef long (__stdcall *SurfFn1)(void *self);                /* IsLost */
+typedef long (__stdcall *SurfFn2)(void *self, void *arg);     /* GetSurfaceDesc */
 
-/* Calls IDirectDrawSurface slot `off` (0x58 GetSurfaceDesc, 0x60 IsLost) defensively. */
-static long call_slot(uint32_t surf, uint32_t off, void *arg, int *ok)
+/* Reads slot `off` of the surface's vtable (0 if the surface pointer is not readable). */
+static uint32_t slot_fn(uint32_t surf, uint32_t off)
 {
-    uint32_t vtbl, fn;
-    *ok = 0;
-    if (!surf || !peek(surf, &vtbl, 4) || !vtbl || !peek(vtbl + off, &fn, 4) || !fn) return 0;
-    *ok = 1;
-    return ((SurfFn)(uintptr_t)fn)((void *)(uintptr_t)surf, arg);
+    uint32_t vtbl = 0, fn = 0;
+    if (!surf || !peek(surf, &vtbl, 4) || !vtbl || !peek(vtbl + off, &fn, 4)) return 0;
+    return fn;
 }
 
 static void report(const char *which, TfRegs *r, int holder_arg, int rect_off)
 {
     uint32_t holder = 0, surf = 0, rc[4] = {0, 0, 0, 0};
     uint32_t desc[27];
-    char line[320];
-    int ok1, ok2;
-    long hr_lost, hr_desc;
+    char line[480];
+    uint32_t fn_lost, fn_desc, mode_ptr = 0, mode[3] = {0, 0, 0}, cfg_ptr = 0, preset = 0xffffffffu, detail = 0xffffffffu;
+    long hr_lost = -1, hr_desc = -1;
     if (g_reports++ >= MAX_REPORTS) return;
     peek(r->ebp + (uint32_t)holder_arg, &holder, 4);
     if (holder) peek(holder, &surf, 4);
     peek(r->ebp + (uint32_t)rect_off, rc, sizeof rc);
     memset(desc, 0, sizeof desc);
     desc[0] = sizeof desc;
-    hr_lost = call_slot(surf, 0x60, NULL, &ok1);
-    hr_desc = call_slot(surf, 0x58, desc, &ok2);
+    fn_lost = slot_fn(surf, 0x60);
+    fn_desc = slot_fn(surf, 0x58);
+    if (fn_lost) hr_lost = ((SurfFn1)(uintptr_t)fn_lost)((void *)(uintptr_t)surf);
+    if (fn_desc) hr_desc = ((SurfFn2)(uintptr_t)fn_desc)((void *)(uintptr_t)surf, desc);
+    /* What the game itself believes: current mode {w, h, bpp} and the graphics preset / detail of its config. */
+    if (peek(0x4b9ad0, &mode_ptr, 4) && mode_ptr) peek(mode_ptr, mode, sizeof mode);
+    if (peek(0x4b0660, &cfg_ptr, 4) && cfg_ptr) { peek(cfg_ptr + 0x324, &preset, 4); peek(cfg_ptr + 0x328, &detail, 4); }
     snprintf(line, sizeof line,
-             "BLIT-GUARD %s Lock failed hr=0x%08lx rect=(%d,%d)-(%d,%d) surface=0x%08x IsLost=%s0x%08lx "
-             "GetSurfaceDesc=%s0x%08lx -> %ux%u pitch=%u flags=0x%x caps=0x%x bpp=%u\r\n",
+             "BLIT-GUARD %s Lock failed hr=0x%08lx rect=(%d,%d)-(%d,%d) surface=0x%08x IsLost=0x%08lx "
+             "GetSurfaceDesc=0x%08lx -> %ux%u pitch=%u flags=0x%x caps=0x%x bpp=%u | game mode=%ux%ux%u "
+             "preset=%u detail=%u\r\n",
              which, (unsigned long)r->eax, (int)rc[0], (int)rc[1], (int)rc[2], (int)rc[3], surf,
-             ok1 ? "" : "n/a ", (unsigned long)hr_lost, ok2 ? "" : "n/a ", (unsigned long)hr_desc,
-             desc[3], desc[2], desc[4], desc[1], desc[26], desc[21]);
+             (unsigned long)hr_lost, (unsigned long)hr_desc, desc[3], desc[2], desc[4], desc[1], desc[26], desc[21],
+             mode[0], mode[1], mode[2], preset, detail);
     tf_log_str(line);
 }
 
