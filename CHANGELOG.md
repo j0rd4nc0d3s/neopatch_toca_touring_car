@@ -8,6 +8,28 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### English
+
+#### Added
+
+- A table of in-memory patches in `dinput.dll`, keyed by the SHA-256 of `tourcars.exe`. A patch is applied only on a recognised build, only if its option is on, and only if the bytes at its address are exactly the expected ones; otherwise it is skipped and the reason is written to `toca_portio.log` (with `Log=1`).
+- Host unit tests for that table (`scripts/test-host.sh`), run in CI.
+
+#### Fixed
+
+- `DisclessMode=1` did not enable the single-player modes without a disc: the game treats a CD path equal to the game path as "no CD" before it asks for the drive type. On the 1.1a exe a checked 5-byte patch (`nocd-argcmp`) fixes it. Not yet confirmed with the real game.
+
+### Español
+
+#### Añadido
+
+- Una tabla de parches en memoria en `dinput.dll`, indexada por el SHA-256 de `tourcars.exe`. Un parche se aplica solo en una versión reconocida, solo si su opción está activada y solo si los bytes de su dirección son exactamente los esperados; si no, se omite y el motivo se escribe en `toca_portio.log` (con `Log=1`).
+- Tests unitarios en el host para esa tabla (`scripts/test-host.sh`), ejecutados en la CI.
+
+#### Corregido
+
+- `DisclessMode=1` no habilitaba los modos de un jugador sin disco: el juego toma una ruta de CD igual a la de la carpeta del juego como "sin CD" antes de preguntar por el tipo de unidad. En el exe 1.1a lo corrige un parche comprobado de 5 bytes (`nocd-argcmp`). Aún sin confirmar con el juego real.
+
 ## [1.0.0] - 2026-12-15
 
 ### English
