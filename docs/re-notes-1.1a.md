@@ -19,8 +19,8 @@ AuToMaNiAk005 widescreen fix (v1.0, diffed against the original exe).
 ## Display modes
 - Current mode pointer `[0x4b9ad0]` -> { +0 width, +4 height, +8 bpp, ... }.
 - EnumDisplayModes callback 0x49f67d [0x49e93d]: rejects width outside 320..640 (`cmp [ebp-4],0x280` at 0x49f6a7)
-  and keeps only 320x240, 512x384, 640x480 (640 slot at 0x49f6f0).
-- Graphics preset -> mode: 0x46a093 / 0x46a0a6 / 0x46a0b9 (Low 320x240, Medium 512x384, High 640x480).
+  and keeps only 320x240, 512x384, 640x480 (640 slot at 0x49f6f0). Patched: the `jne` at 0x49f6f7 becomes two nops, so any width in range with height 480 is kept (640x480 for the menus AND 854x480). The 8-bit list (menus) takes index 2 = third entry (0x468348), the 16-bit list is searched by width (High preset).
+- Graphics preset -> mode: 0x46a093 / 0x46a0a6 / 0x46a0b9 (Low 320x240, Medium 512x384, High 640x480). The lookup loop (bound at 0x46a0e3) only scanned the first 3 list entries; a failed lookup returns -1 and 0x481940 then clamps to the LAST entry.
 
 ## 3D camera and projection
 - Camera matrix copy 0x47a7d0 [0x47a3d0](float m[16]): `rep movs` into 0x4b98e0 [0x4b9640], then builds the

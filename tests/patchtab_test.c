@@ -149,7 +149,7 @@ int main(void)
     {
         static const char H[] = "8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba";
         static const struct { const char *name; uint32_t va; int hook; } want[] = {
-            {"ws-mode-filter-max", 0x49f6a7, 0}, {"ws-mode-filter-slot", 0x49f6f0, 0}, {"ws-preset-high", 0x46a0b9, 0},
+            {"ws-mode-filter-max", 0x49f6a7, 0}, {"ws-mode-filter-slot", 0x49f6f7, 0}, {"ws-preset-high", 0x46a0b9, 0}, {"ws-preset-scan", 0x46a0e3, 0},
             {"ws-layout-1", 0x41aebb, 0}, {"ws-layout-2", 0x41b00e, 0}, {"ws-layout-3", 0x41dc1f, 0},
             {"ws-camera", 0x47a7e5, 1}, {"ws-viewport", 0x48fa83, 1},
             {"ws-hud-exit-1", 0x41ddd8, 1}, {"ws-hud-exit-2", 0x41ddfe, 1},
@@ -165,7 +165,16 @@ int main(void)
                      (unsigned)want[w].va, want[w].hook ? "hook" : "byte patch");
             CHECK(f && f->va == want[w].va && f->group && strcmp(f->group, "widescreen") == 0 &&
                   strcmp(f->ini_key, "Widescreen") == 0 && (f->hook != NULL) == want[w].hook, msg);
-            if (f && !want[w].hook) {
+            if (f && strcmp(want[w].name, "ws-mode-filter-slot") == 0) {
+                /* the 640 slot stays accepted (menus run at 640x480); only the `jne` after its width compare is
+                 * removed so 854x480 also passes the height test */
+                CHECK(f->len == 2 && memcmp(f->expect, "\x75\x09", 2) == 0 && memcmp(f->repl, "\x90\x90", 2) == 0,
+                      "ws-mode-filter-slot: jne +9 -> two nops (640x480 AND 854x480 are enumerated)");
+            } else if (f && strcmp(want[w].name, "ws-preset-scan") == 0) {
+                /* the preset lookup only scanned the first 3 modes; the list now also holds 854x480 */
+                CHECK(f->len == 4 && memcmp(f->expect, "\x83\x7d\xf8\x03", 4) == 0 && memcmp(f->repl, "\x83\x7d\xf8\x14", 4) == 0,
+                      "ws-preset-scan: lookup bound 3 -> 20 (whole mode table)");
+            } else if (f && !want[w].hook) {
                 CHECK(f->len >= 5 && memcmp(f->expect + f->len - 4, "\x80\x02\x00\x00", 4) == 0 &&
                       memcmp(f->repl + f->len - 4, "\x56\x03\x00\x00", 4) == 0 &&
                       memcmp(f->expect, f->repl, f->len - 4) == 0, "  640 -> 854 in the immediate, opcode kept");

@@ -17,10 +17,14 @@ static const uint8_t nocd_repl[5]   = {0x31, 0xc0, 0x90, 0x90, 0x90};
 
 
 /* ---- Widescreen=1 (group "widescreen": all applied or none) -------------------------------------------
- * 854x480 instead of 640x480: the mode filter of the EnumDisplayModes callback (upper width bound and the
- * exact 640x480 slot), the "High" preset width and the three HUD-layout width checks. See docs/re-notes-1.1a.md. */
+ * 854x480 instead of 640x480: the mode filter of the EnumDisplayModes callback (upper width bound; the
+ * 640x480 slot keeps working for the menus and any width with height 480, so 854x480, passes it), the "High" preset width and the three HUD-layout width checks. See docs/re-notes-1.1a.md. */
 static const uint8_t ws_cmp_ebp4_e[7] = {0x81, 0x7d, 0xfc, 0x80, 0x02, 0x00, 0x00};   /* cmp dword [ebp-4],640 */
 static const uint8_t ws_cmp_ebp4_r[7] = {0x81, 0x7d, 0xfc, 0x56, 0x03, 0x00, 0x00};   /* cmp dword [ebp-4],854 */
+static const uint8_t ws_jne_e[2]      = {0x75, 0x09};                                 /* jne +9 (not the 640 slot: reject) */
+static const uint8_t ws_nop2_r[2]     = {0x90, 0x90};                                 /* fall through to the height test */
+static const uint8_t ws_scan_e[4]     = {0x83, 0x7d, 0xf8, 0x03};                     /* cmp dword [ebp-8],3 (preset lookup bound) */
+static const uint8_t ws_scan_r[4]     = {0x83, 0x7d, 0xf8, 0x14};                     /* cmp dword [ebp-8],20 (whole mode table) */
 static const uint8_t ws_mov_ebp4_e[7] = {0xc7, 0x45, 0xfc, 0x80, 0x02, 0x00, 0x00};   /* mov dword [ebp-4],640 */
 static const uint8_t ws_mov_ebp4_r[7] = {0xc7, 0x45, 0xfc, 0x56, 0x03, 0x00, 0x00};   /* mov dword [ebp-4],854 */
 static const uint8_t ws_cmp_eax_e[5]  = {0x3d, 0x80, 0x02, 0x00, 0x00};               /* cmp eax,640 */
@@ -36,8 +40,9 @@ static const uint8_t ws_hud_e[7]  = {0x5f, 0x5e, 0x5d, 0x5b, 0x83, 0xc4, 0x10}; 
 static const TfPatch patches_1_1a[] = {
     {"nocd-argcmp", "DisclessMode", 0x468812, 5, nocd_expect, nocd_repl, NULL, NULL},
     {"ws-mode-filter-max",  "Widescreen", 0x49f6a7, 7, ws_cmp_ebp4_e, ws_cmp_ebp4_r, "widescreen", NULL},
-    {"ws-mode-filter-slot", "Widescreen", 0x49f6f0, 7, ws_cmp_ebp4_e, ws_cmp_ebp4_r, "widescreen", NULL},
+    {"ws-mode-filter-slot", "Widescreen", 0x49f6f7, 2, ws_jne_e, ws_nop2_r, "widescreen", NULL},
     {"ws-preset-high",      "Widescreen", 0x46a0b9, 7, ws_mov_ebp4_e, ws_mov_ebp4_r, "widescreen", NULL},
+    {"ws-preset-scan",      "Widescreen", 0x46a0e3, 4, ws_scan_e, ws_scan_r, "widescreen", NULL},
     {"ws-layout-1",         "Widescreen", 0x41aebb, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
     {"ws-layout-2",         "Widescreen", 0x41b00e, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
     {"ws-layout-3",         "Widescreen", 0x41dc1f, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
