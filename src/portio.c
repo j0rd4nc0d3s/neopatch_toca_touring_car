@@ -421,6 +421,7 @@ static const uint8_t *mem_at(uint32_t va) { return (const uint8_t *)(uintptr_t)v
 static uint8_t *g_stub_page;
 static size_t   g_stub_used;
 #define STUB_PAGE_SIZE 4096
+#define MAX_PATCHES    64
 
 static uint8_t *stub_alloc(size_t n)
 {
@@ -435,12 +436,12 @@ static uint8_t *stub_alloc(size_t n)
     return r;
 }
 
-static void stub_seal(void)
+static int stub_seal(void)
 {
     DWORD old;
-    if (!g_stub_page) return;
-    VirtualProtect(g_stub_page, STUB_PAGE_SIZE, PAGE_EXECUTE_READ, &old);
+    if (!VirtualProtect(g_stub_page, STUB_PAGE_SIZE, PAGE_EXECUTE_READ, &old)) return 0;
     FlushInstructionCache(GetCurrentProcess(), g_stub_page, STUB_PAGE_SIZE);
+    return 1;
 }
 
 /* Hash the exe, find its build in the table and apply every patch whose toca_fix.ini key is on and whose
@@ -454,6 +455,9 @@ static void apply_patches(const char *exe_path, const char *ini_path)
     const TfBuild *b;
     size_t i, j;
     int any = 0;
+    int on[MAX_PATCHES];
+    TfDecision d[MAX_PATCHES];
+    uint8_t *stubs[MAX_PATCHES];
 
     /* Do not read and hash a 790 KB exe under the loader lock if no patch is switched on. */
     for (i = 0; i < tf_nbuilds && !any; i++)
@@ -489,42 +493,66 @@ static void apply_patches(const char *exe_path, const char *ini_path)
         return;
     }
     logf_("patches: %s\r\n", b->label);
+    if (b->npatches > MAX_PATCHES) {
+        logf_("patches: table too large (%u), nothing patched\r\n", (unsigned)b->npatches);
+        return;
+    }
+    /* Phase 1: decide everything on untouched memory. */
+    for (i = 0; i < b->npatches; i++)
+        on[i] = GetPrivateProfileIntA("toca-fix", b->patches[i].ini_key, 0, ini_path) != 0;
+    tf_plan(b, on, mem_at, d);
+    /* Phase 2: every site must be writable; a failure cancels its whole group. */
     for (i = 0; i < b->npatches; i++) {
         const TfPatch *p = &b->patches[i];
-        int enabled = GetPrivateProfileIntA("toca-fix", p->ini_key, 0, ini_path) != 0;
+        DWORD old;
+        if (d[i] != TF_DO_APPLY) continue;
+        if (!VirtualProtect((void *)(uintptr_t)p->va, p->len, PAGE_EXECUTE_READWRITE, &old)) {
+            logf_("patch %s: VirtualProtect failed (error %lu)\r\n", p->name, GetLastError());
+            if (p->group) tf_fail_group(b, d, p->group); else d[i] = TF_DO_SKIP_GROUP;
+            continue;
+        }
+        VirtualProtect((void *)(uintptr_t)p->va, p->len, old, &old);
+    }
+    /* Phase 3: build every stub in the read-write page, then make it read-execute. */
+    for (i = 0; i < b->npatches; i++) {
+        const TfPatch *p = &b->patches[i];
+        stubs[i] = NULL;
+        if (d[i] != TF_DO_APPLY || !p->hook) continue;
+        stubs[i] = stub_alloc((size_t)p->len + 18);
+        if (!stubs[i]) {
+            logf_("patch %s: no stub memory\r\n", p->name);
+            if (p->group) tf_fail_group(b, d, p->group); else d[i] = TF_DO_SKIP_GROUP;
+            continue;
+        }
+        tf_build_stub(stubs[i], (uint32_t)(uintptr_t)stubs[i], p->va, p->expect, p->len,
+                      (uint32_t)(uintptr_t)p->hook);
+    }
+    if (g_stub_page && !stub_seal()) {
+        logf_("patches: cannot make the hook stubs executable (error %lu)\r\n", GetLastError());
+        for (i = 0; i < b->npatches; i++)
+            if (b->patches[i].hook && d[i] == TF_DO_APPLY) {
+                if (b->patches[i].group) tf_fail_group(b, d, b->patches[i].group); else d[i] = TF_DO_SKIP_GROUP;
+            }
+    }
+    /* Phase 4: write the sites. */
+    for (i = 0; i < b->npatches; i++) {
+        const TfPatch *p = &b->patches[i];
         void *at = (void *)(uintptr_t)p->va;
         DWORD old;
-        const char *what;
-        if (!enabled) {
-            what = "off";
-        } else if (p->group && !tf_group_ok(b, p->group, mem_at)) {
-            what = "SKIPPED (another patch of its group has different bytes)";
-        } else if (memcmp(at, p->expect, p->len) != 0) {
-            what = "SKIPPED (bytes differ)";
-        } else if (!VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
-            what = "SKIPPED (VirtualProtect failed)";
-        } else {
+        static const char *const why[] = {"off", "applied", "SKIPPED (bytes differ)",
+                                          "SKIPPED (another patch of its group cannot be applied)"};
+        if (d[i] == TF_DO_APPLY && VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
             if (p->hook) {
-                uint8_t *stub = stub_alloc(p->len + 18);
-                if (stub) {
-                    tf_build_stub(stub, (uint32_t)(uintptr_t)stub, p->va, p->expect, p->len,
-                                  (uint32_t)(uintptr_t)p->hook);
-                    tf_encode_jmp((uint8_t *)at, p->va, (uint32_t)(uintptr_t)stub);
-                    memset((uint8_t *)at + 5, 0x90, p->len - 5);
-                    what = "hooked";
-                } else {
-                    what = "SKIPPED (no stub memory)";
-                }
+                tf_encode_jmp((uint8_t *)at, p->va, (uint32_t)(uintptr_t)stubs[i]);
+                memset((uint8_t *)at + 5, 0x90, p->len - 5u);
             } else {
-                tf_patch_apply(p, 1, (uint8_t *)at);
-                what = "applied";
+                memcpy(at, p->repl, p->len);
             }
             VirtualProtect(at, p->len, old, &old);
             FlushInstructionCache(GetCurrentProcess(), at, p->len);
         }
-        logf_("patch %s: %s\r\n", p->name, what);
+        logf_("patch %s: %s\r\n", p->name, d[i] == TF_DO_APPLY && p->hook ? "hooked" : why[d[i]]);
     }
-    stub_seal();
 }
 
 /* ---- DirectInputCreateA forwarder -------------------------------------- */

@@ -48,6 +48,16 @@ size_t tf_build_stub(uint8_t *out, uint32_t out_va, uint32_t patch_va, const uin
 /* 1 if every patch of the group has its expected bytes where read_at(va) points. */
 int tf_group_ok(const TfBuild *b, const char *group, const uint8_t *(*read_at)(uint32_t va));
 
+/* What to do with each patch, decided on untouched memory before anything is written. */
+typedef enum { TF_DO_OFF, TF_DO_APPLY, TF_DO_SKIP_BYTES, TF_DO_SKIP_GROUP } TfDecision;
+
+/* Phase 1. enabled[i] says whether patch i is switched on. out[i]: OFF if switched off, SKIP_BYTES if its own
+ * bytes differ, SKIP_GROUP if another member of its group cannot be applied, else APPLY. */
+void tf_plan(const TfBuild *b, const int *enabled, const uint8_t *(*read_at)(uint32_t va), TfDecision *out);
+
+/* Turns every APPLY member of the group into SKIP_GROUP (e.g. a stub or VirtualProtect failed). */
+void tf_fail_group(const TfBuild *b, TfDecision *d, const char *group);
+
 /* NULL if the hash is not a known build. */
 const TfBuild *tf_find_build(const char *sha256_hex);
 

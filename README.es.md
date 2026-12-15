@@ -90,10 +90,10 @@ Un ajuste opcional para PCs sin lector de CD, o para quien no quiere insertar el
 Con `Widescreen=1` la resolución **Alta** del juego (menú de gráficos) pasa a ser **854x480 (16:9)** en vez de 640x480, y además:
 
 - la vista 3D es **Hor+**: ves más por los lados y nada se estira (en todas las cámaras; los retrovisores mantienen su aspecto);
-- el HUD de carrera se coloca para 16:9: cada elemento conserva su posición de 640 de ancho y se desplaza con el lado de la pantalla al que pertenece (el lado izquierdo no se mueve, el centro +107 píxeles, el derecho +214).
+- el HUD de carrera se coloca para 16:9: los elementos principales de un jugador y el cuentarrevoluciones conservan su posición de 640 de ancho y se desplazan con el lado de la pantalla al que pertenecen (el lado izquierdo no se mueve, el centro +107 píxeles, el derecho +214). El resto de elementos mantiene la colocación proporcional del propio juego, igual que todo el HUD en pantalla partida de dos jugadores.
 
 Solo funciona con el `tourcars.exe` **1.1a**; con cualquier otro exe no se cambia nada. Sus parches se aplican todos juntos o ninguno (`toca_portio.log` con `Log=1` dice cuáles).
-Úsalo con dgVoodoo2, que convierte 854x480 en la resolución de tu pantalla. Primeros ajustes a probar en `dgVoodoo.conf` (opciones del propio dgVoodoo):
+**dgVoodoo2 es obligatorio** para esta opción: Windows no ofrece por sí solo un modo 854x480, y con `Widescreen=1` el preset Alta ya no acepta 640x480, así que sin dgVoodoo listando 854x480 el preset Alta se queda sin modo. Además dgVoodoo convierte 854x480 en la resolución de tu pantalla. Primeros ajustes a probar en `dgVoodoo.conf` (opciones del propio dgVoodoo):
 
 ```ini
 [DirectX]

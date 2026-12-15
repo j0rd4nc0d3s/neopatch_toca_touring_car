@@ -13,6 +13,7 @@
 
 #define CAM_MATRIX   0x4b98e0u   /* 4x4 float camera clip matrix (row vectors), column 0 = clip x */
 #define MODE_PTR     0x4b9ad0u   /* -> current display mode, first dword = width */
+#define CFG_PTR      0x4b0660u   /* -> game config; +0xac == 2 for a two-player (split-screen) race */
 #define WS_K         0.75f
 
 void ws_scale_column0(float m[16], float k)
@@ -77,8 +78,12 @@ static const uint32_t prop_rects[] = {
 void ws_on_hud_layout(TfRegs *r)
 {
     size_t i;
+    const uint8_t *cfg = *(const uint8_t *const *)(uintptr_t)CFG_PTR;
     (void)r;
     if (mode_width() != WS_WIDTH) return;
+    /* Split screen moves the rev-counter itself (0x41dda5..0x41ddee) and has a second set of rects: not mapped
+     * yet, so its HUD keeps the game's proportional layout. */
+    if (cfg && *(const int *)(cfg + 0xac) == 2) return;
     for (i = 0; i < sizeof prop_rects / sizeof prop_rects[0]; i++) {
         short *rc = (short *)(uintptr_t)prop_rects[i];
         rc[0] = (short)ws_anchor_x(ws_unscale_x(rc[0]), rc[2]);

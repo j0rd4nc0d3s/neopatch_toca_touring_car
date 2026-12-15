@@ -30,6 +30,10 @@ static const uint8_t *fake_read(uint32_t va)
     return va == 0x100 ? m100 : va == 0x200 ? m200 : m300;
 }
 
+static uint8_t g_wmem[3][2];
+/* Writable fake memory at 0x100 / 0x200 / 0x300. */
+static const uint8_t *wmem_at(uint32_t va) { return g_wmem[va / 0x100 - 1]; }
+
 int main(void)
 {
     char h[65];
@@ -181,6 +185,41 @@ int main(void)
         CHECK(ws_anchor_x(453, 60) == 667, "right third +214");
         CHECK(ws_anchor_x(193, 40) == 193 && ws_anchor_x(194, 40) == 301,
               "edge: centre 213 is still left (640/3 = 213.3), 214 is middle");
+    }
+
+    printf("[7] two-phase plan (decide on untouched memory, then write)\n");
+    {
+        static const uint8_t e1[2] = {1, 2}, r1[2] = {3, 4}, e2[2] = {5, 6}, r2[2] = {7, 8};
+        static const TfPatch ps[3] = {
+            {"a", "K", 0x100, 2, e1, r1, "g", NULL},
+            {"b", "K", 0x200, 2, e2, r2, "g", NULL},
+            {"c", "K", 0x300, 2, e1, r1, NULL, NULL},
+        };
+        static const TfBuild b = {"x", "x", ps, 3};
+        const int on[3] = {1, 1, 1};
+        TfDecision d[3];
+        size_t i;
+        memcpy(g_wmem[0], e1, 2); memcpy(g_wmem[1], e2, 2); memcpy(g_wmem[2], e1, 2);
+        tf_plan(&b, on, wmem_at, d);
+        CHECK(d[0] == TF_DO_APPLY && d[1] == TF_DO_APPLY && d[2] == TF_DO_APPLY, "all members match: every patch APPLY");
+        for (i = 0; i < 3; i++)
+            if (d[i] == TF_DO_APPLY) memcpy((uint8_t *)wmem_at(ps[i].va), ps[i].repl, 2);
+        CHECK(memcmp(g_wmem[0], r1, 2) == 0 && memcmp(g_wmem[1], r2, 2) == 0,
+              "writing in order after the plan applies the whole group (regression: second member was skipped)");
+        memcpy(g_wmem[0], e1, 2); g_wmem[1][0] = 0xee; memcpy(g_wmem[2], e1, 2);
+        tf_plan(&b, on, wmem_at, d);
+        CHECK(d[0] == TF_DO_SKIP_GROUP && d[1] == TF_DO_SKIP_BYTES && d[2] == TF_DO_APPLY,
+              "one member differs: it is SKIP_BYTES, the rest of its group SKIP_GROUP, standalone unaffected");
+        {
+            const int off[3] = {0, 0, 1};
+            memcpy(g_wmem[1], e2, 2);
+            tf_plan(&b, off, wmem_at, d);
+            CHECK(d[0] == TF_DO_OFF && d[1] == TF_DO_OFF && d[2] == TF_DO_APPLY, "switched off: OFF");
+        }
+        d[0] = d[1] = TF_DO_APPLY;
+        tf_fail_group(&b, d, "g");
+        CHECK(d[0] == TF_DO_SKIP_GROUP && d[1] == TF_DO_SKIP_GROUP && d[2] == TF_DO_APPLY,
+              "tf_fail_group cancels every member of the group only");
     }
 
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");

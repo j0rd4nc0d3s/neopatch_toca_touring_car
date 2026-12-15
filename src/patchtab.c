@@ -54,3 +54,25 @@ int tf_group_ok(const TfBuild *b, const char *group, const uint8_t *(*read_at)(u
     }
     return 1;
 }
+
+void tf_fail_group(const TfBuild *b, TfDecision *d, const char *group)
+{
+    size_t i;
+    for (i = 0; i < b->npatches; i++)
+        if (b->patches[i].group && strcmp(b->patches[i].group, group) == 0 && d[i] == TF_DO_APPLY)
+            d[i] = TF_DO_SKIP_GROUP;
+}
+
+void tf_plan(const TfBuild *b, const int *enabled, const uint8_t *(*read_at)(uint32_t va), TfDecision *out)
+{
+    size_t i;
+    for (i = 0; i < b->npatches; i++) {
+        const TfPatch *p = &b->patches[i];
+        if (!enabled[i]) out[i] = TF_DO_OFF;
+        else if (memcmp(read_at(p->va), p->expect, p->len) != 0) out[i] = TF_DO_SKIP_BYTES;
+        else out[i] = TF_DO_APPLY;
+    }
+    for (i = 0; i < b->npatches; i++)
+        if (b->patches[i].group && out[i] != TF_DO_APPLY && out[i] != TF_DO_SKIP_GROUP)
+            tf_fail_group(b, out, b->patches[i].group);
+}
