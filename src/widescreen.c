@@ -61,8 +61,6 @@ int ws_enum_keep(int w, int h, int bpp, uint32_t *seen)
 #include <stdio.h>
 void tf_log_str(const char *s);   /* portio.c */
 /* ---- game-side hooks (32-bit Windows only: they read and write the game's own memory) ---- */
-static int g_vp_logged; /* the first viewports are written to the log */
-
 static int mode_width(void)
 {
     const int *mode = *(int *const *)(uintptr_t)MODE_PTR;
@@ -82,15 +80,26 @@ void ws_on_proj_1(TfRegs *r) { scale_local_proj(r, 0x58); }   /* 0x48f08b */
 void ws_on_proj_2(TfRegs *r) { scale_local_proj(r, 0x40); }   /* 0x48f2cd */
 void ws_on_proj_3(TfRegs *r) { scale_local_proj(r, 0x80); }   /* 0x48f5da */
 
-/* Log only: the first viewports with the game's current mode, to check the 854x480 race. */
+/* Log only: every DISTINCT viewport (position, size, game mode, caller) once, so the log shows which draw passes run at
+ * which size without filling up with the menu's repeats. */
 void ws_on_viewport(TfRegs *r)
 {
     /* At the function entry: [esp] = return address, [esp+4] = short vp[4] = {x, y, w, h}. */
+    static unsigned long seen[32][3];
+    static int nseen;
     const short *vp = *(const short *const *)(uintptr_t)(r->esp + 4);
-    if (vp && g_vp_logged < 24) {
+    unsigned long ret = *(const unsigned long *)(uintptr_t)r->esp;
+    unsigned long k0, k1;
+    int i;
+    if (!vp || nseen >= 32) return;
+    k0 = ((unsigned long)(unsigned short)vp[0] << 16) | (unsigned short)vp[1];
+    k1 = ((unsigned long)(unsigned short)vp[2] << 16) | (unsigned short)vp[3];
+    for (i = 0; i < nseen; i++)
+        if (seen[i][0] == k0 && seen[i][1] == k1 && seen[i][2] == ret) return;
+    seen[nseen][0] = k0; seen[nseen][1] = k1; seen[nseen][2] = ret; nseen++;
+    {
         char l[160];
-        g_vp_logged++;
-        snprintf(l, sizeof l, "viewport (%d,%d) %dx%d  game mode width=%d\r\n", vp[0], vp[1], vp[2], vp[3], mode_width());
+        snprintf(l, sizeof l, "viewport (%d,%d) %dx%d  game mode width=%d  from 0x%lx\r\n", vp[0], vp[1], vp[2], vp[3], mode_width(), ret);
         tf_log_str(l);
     }
 }
