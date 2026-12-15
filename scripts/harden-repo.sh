@@ -75,7 +75,8 @@ upsert_ruleset "protect-main" "$(jq -n --argjson role "$ADMIN_ROLE_ID" '{
         required_approving_review_count: 1,
         dismiss_stale_reviews_on_push: true,
         require_code_owner_review: true,
-        require_last_push_approval: false,
+        require_last_push_approval: true,
+        require_extra_approval_for_unattributed_changes: true,
         required_review_thread_resolution: true,
         allowed_merge_methods: ["squash", "rebase"] } },
     { type: "required_status_checks", parameters: {
@@ -106,5 +107,13 @@ call PUT "repos/$REPO/automated-security-fixes"      # Dependabot security updat
 
 # 4) Actions: GITHUB_TOKEN read-only by default, and workflows cannot approve pull requests.
 call PUT "repos/$REPO/actions/permissions/workflow" '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}'
+#    Only GitHub-owned actions may run (all of ours are: actions/*, github/codeql-action), and every
+#    action must be pinned to a full commit SHA (they are).
+call PUT "repos/$REPO/actions/permissions" '{"enabled":true,"allowed_actions":"selected","sha_pinning_required":true}'
+call PUT "repos/$REPO/actions/permissions/selected-actions" '{"github_owned_allowed":true,"verified_allowed":false,"patterns_allowed":[]}'
+
+# 5) Merge settings (same as neopatch_colin_mcrae_rally): no merge commits (linear history), squash or rebase,
+#    delete the branch after merging.
+call PATCH "repos/$REPO" '{"allow_merge_commit":false,"allow_squash_merge":true,"allow_rebase_merge":true,"allow_auto_merge":false,"delete_branch_on_merge":true}'
 
 echo "Done."
