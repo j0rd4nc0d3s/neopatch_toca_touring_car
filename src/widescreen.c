@@ -15,6 +15,11 @@
 #define CFG_PTR      0x4b0660u   /* -> game config; +0xac == 2 for a two-player (split-screen) race */
 #define WS_K         0.75f
 
+int ws_scene_width(int cur_w, int mode_w)
+{
+    return mode_w == WS_WIDTH ? WS_WIDTH : cur_w;
+}
+
 void ws_scale_proj_for_mode(float m[16], int mode_w)
 {
     if (mode_w == WS_WIDTH) ws_scale_column0(m, WS_K);
@@ -81,6 +86,26 @@ static void scale_local_proj(const TfRegs *r, unsigned off)
 void ws_on_proj_1(TfRegs *r) { scale_local_proj(r, 0x58); }   /* 0x48f08b */
 void ws_on_proj_2(TfRegs *r) { scale_local_proj(r, 0x40); }   /* 0x48f2cd */
 void ws_on_proj_3(TfRegs *r) { scale_local_proj(r, 0x80); }   /* 0x48f5da */
+
+/* The scene viewport table (0x4c3a98, built by 0x41faf0 from these two globals) feeds the pass that draws the track
+ * scenery: the semaphore, its gantry, the stands. Left at 640 wide, that pass is clipped to the left 640 columns and
+ * projected as 4:3. At entry of the builder, bring the globals in line with the real mode. */
+#define SCENE_W 0x4c3a76u
+#define SCENE_H 0x4c3a78u
+void ws_on_scene_vp(TfRegs *r)
+{
+    short *pw = (short *)(uintptr_t)SCENE_W, *ph = (short *)(uintptr_t)SCENE_H;
+    const int *mode = *(int *const *)(uintptr_t)MODE_PTR;
+    int w = ws_scene_width(*pw, mode ? mode[0] : 0);
+    char l[120];
+    (void)r;
+    snprintf(l, sizeof l, "scene viewport table: was %dx%d, mode %dx%d -> width %d\r\n", *pw, *ph, mode ? mode[0] : -1, mode ? mode[1] : -1, w);
+    tf_log_str(l);
+    if (w != *pw) {
+        *pw = (short)w;
+        if (mode && mode[1] > 0) *ph = (short)mode[1];
+    }
+}
 
 /* Log only: every DISTINCT viewport (position, size, game mode, caller) once, so the log shows which draw passes run at
  * which size without filling up with the menu's repeats. */
@@ -154,6 +179,7 @@ void ws_on_hud_layout(TfRegs *r)
 }
 #else
 /* Host build (unit tests): the hooks are never called. */
+void ws_on_scene_vp(TfRegs *r) { (void)r; }
 void ws_on_proj_1(TfRegs *r) { (void)r; }
 void ws_on_proj_2(TfRegs *r) { (void)r; }
 void ws_on_proj_3(TfRegs *r) { (void)r; }

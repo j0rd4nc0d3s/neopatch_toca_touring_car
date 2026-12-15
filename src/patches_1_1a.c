@@ -30,6 +30,7 @@ static const uint8_t ws_mov_ebp4_r[7] = {0xc7, 0x45, 0xfc, 0x56, 0x03, 0x00, 0x0
 static const uint8_t ws_cmp_eax_e[5]  = {0x3d, 0x80, 0x02, 0x00, 0x00};               /* cmp eax,640 */
 static const uint8_t ws_cmp_eax_r[5]  = {0x3d, 0x56, 0x03, 0x00, 0x00};               /* cmp eax,854 */
 /* Hook sites: whole, position-independent instructions moved into the stub. */
+static const uint8_t ws_scenevp_e[6] = {0x55, 0x8b, 0xec, 0x83, 0xec, 0x0c};            /* push ebp; mov ebp,esp; sub esp,0xc */
 static const uint8_t ws_proj1_e[6] = {0x8d, 0x45, 0xa8, 0x50, 0x6a, 0x03};            /* lea eax,[ebp-0x58]; push eax; push 3 */
 static const uint8_t ws_proj2_e[6] = {0x8d, 0x4d, 0xc0, 0x51, 0x6a, 0x03};            /* lea ecx,[ebp-0x40]; push ecx; push 3 */
 static const uint8_t ws_proj3_e[6] = {0x8d, 0x45, 0x80, 0x50, 0x6a, 0x03};            /* lea eax,[ebp-0x80]; push eax; push 3 */
@@ -49,6 +50,7 @@ static const TfPatch patches_1_1a[] = {
     {"ws-layout-1",         "Widescreen", 0x41aebb, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
     {"ws-layout-2",         "Widescreen", 0x41b00e, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
     {"ws-layout-3",         "Widescreen", 0x41dc1f, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
+    {"ws-scene-vp",         "Widescreen", 0x41faf0, 6, ws_scenevp_e, NULL, "widescreen", ws_on_scene_vp},
     {"ws-proj-1",           "Widescreen", 0x48f08b, 6, ws_proj1_e, NULL, "widescreen", ws_on_proj_1},
     {"ws-proj-2",           "Widescreen", 0x48f2cd, 6, ws_proj2_e, NULL, "widescreen", ws_on_proj_2},
     {"ws-proj-3",           "Widescreen", 0x48f5da, 6, ws_proj3_e, NULL, "widescreen", ws_on_proj_3},

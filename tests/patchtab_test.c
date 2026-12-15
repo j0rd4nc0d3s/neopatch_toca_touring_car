@@ -151,7 +151,7 @@ int main(void)
         static const struct { const char *name; uint32_t va; int hook; } want[] = {
             {"ws-mode-filter-max", 0x49f6a7, 0}, {"ws-mode-filter-slot", 0x49f6f7, 0}, {"ws-preset-high", 0x46a0b9, 0}, {"ws-preset-scan", 0x46a0e3, 0},
             {"ws-layout-1", 0x41aebb, 0}, {"ws-layout-2", 0x41b00e, 0}, {"ws-layout-3", 0x41dc1f, 0},
-            {"ws-proj-1", 0x48f08b, 1}, {"ws-proj-2", 0x48f2cd, 1}, {"ws-proj-3", 0x48f5da, 1}, {"ws-viewport", 0x48fa83, 1},
+            {"ws-proj-1", 0x48f08b, 1}, {"ws-proj-2", 0x48f2cd, 1}, {"ws-proj-3", 0x48f5da, 1}, {"ws-viewport", 0x48fa83, 1}, {"ws-scene-vp", 0x41faf0, 1},
             {"ws-hud-exit-1", 0x41ddd8, 1}, {"ws-hud-exit-2", 0x41ddfe, 1},
         };
         const TfBuild *b = tf_find_build(H);
@@ -199,6 +199,13 @@ int main(void)
                 for (q = 0; bb && q < bb->npatches; q++) if (strcmp(bb->patches[q].name, "ws-camera") == 0) has = 1;
                 CHECK(!has, "no separate camera-copy hook (it would scale the already scaled matrix twice)");
             }
+        }
+        {
+            /* the scene viewport table is built once from two globals: follow the real mode width, only for 854 */
+            CHECK(ws_scene_width(640, 854) == 854, "scene width 640 -> 854 when the mode is 854 wide");
+            CHECK(ws_scene_width(640, 640) == 640, "scene width kept when the mode is 640");
+            CHECK(ws_scene_width(640, 0) == 640, "scene width kept when the mode is unknown");
+            CHECK(ws_scene_width(512, 720) == 512, "scene width kept for modes other than 854");
         }
         ws_scale_column0(m, 0.75f);
         CHECK(m[0] == 0.75f && m[4] == 0.0f && m[5] == 1.0f && m[10] == 1.0f && m[15] == 1.0f,
