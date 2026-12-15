@@ -10,7 +10,7 @@ mkdir -p build
 
 # shellcheck disable=SC2086
 # Proxy DLL. --kill-at exports the plain name "DirectInputCreateA" (no @16).
-$CC -O2 -Wall -Wextra $EXTRA -shared -static-libgcc -o build/dinput.dll src/portio.c src/sha256.c src/patchtab.c src/patches_1_1a.c src/widescreen.c \
+$CC -O2 -Wall -Wextra $EXTRA -shared -static-libgcc -o build/dinput.dll src/portio.c src/sha256.c src/patchtab.c src/patches_1_1a.c src/widescreen.c src/blitguard.c \
     -Wl,--kill-at
 
 # shellcheck disable=SC2086

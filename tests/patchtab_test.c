@@ -222,6 +222,25 @@ int main(void)
               "tf_fail_group cancels every member of the group only");
     }
 
+    printf("[8] blit guard\n");
+    {
+        static const char H[] = "8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba";
+        static const struct { const char *name; uint32_t va; } want[] = {{"blit-lock-src", 0x46fb06}, {"blit-lock-dst", 0x46fb32}};
+        static const uint8_t e_src[10] = {0xc7, 0x85, 0x7c, 0xff, 0xff, 0xff, 0x6c, 0x00, 0x00, 0x00};
+        static const uint8_t e_dst[10] = {0x0f, 0xbf, 0x45, 0xfc, 0x8b, 0x8d, 0xec, 0xfe, 0xff, 0xff};
+        const TfBuild *b = tf_find_build(H);
+        size_t w, i;
+        for (w = 0; b && w < 2; w++) {
+            const TfPatch *f = NULL;
+            char msg[96];
+            for (i = 0; i < b->npatches; i++) if (strcmp(b->patches[i].name, want[w].name) == 0) f = &b->patches[i];
+            snprintf(msg, sizeof msg, "%s at 0x%06x: 10-byte hook, group blitguard, key Widescreen", want[w].name,
+                     (unsigned)want[w].va);
+            CHECK(f && f->va == want[w].va && f->len == 10 && f->hook && f->group && strcmp(f->group, "blitguard") == 0 &&
+                  strcmp(f->ini_key, "Widescreen") == 0 && memcmp(f->expect, w == 0 ? e_src : e_dst, 10) == 0, msg);
+        }
+    }
+
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");
     return g_fail ? 1 : 0;
 }

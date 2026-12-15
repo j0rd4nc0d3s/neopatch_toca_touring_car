@@ -79,6 +79,9 @@ static void logf_(const char *fmt, ...)
     WriteFile(g_log, buf, n, &w, NULL);
 }
 
+/* Used by hooks in other files. */
+void tf_log_str(const char *s) { logf_("%s", s); }
+
 /* Options from toca_fix.ini (next to the exe). All default to 0 = off. */
 static int g_opt_log;       /* Log=1          : write toca_portio*.log and toca_files.log      */
 static int g_opt_discless;  /* DisclessMode=1 : answer "CD-ROM" for the ".:\" pseudo drive    */

@@ -5,6 +5,7 @@
  */
 #include "patchtab.h"
 #include "widescreen.h"
+#include "blitguard.h"
 
 /* nocd-argcmp: the CD check at 0x4687d2 answers "CD present" only if the HD path and the CD path
  * (the first two command-line tokens) differ AND GetDriveTypeA("X:\") is a CD-ROM. DisclessMode
@@ -27,6 +28,9 @@ static const uint8_t ws_cmp_eax_r[5]  = {0x3d, 0x56, 0x03, 0x00, 0x00};         
 /* Hook sites: whole, position-independent instructions moved into the stub. */
 static const uint8_t ws_cam_e[5]  = {0xbe, 0xb0, 0x25, 0x56, 0x00};                   /* mov esi,0x5625b0 */
 static const uint8_t ws_vp_e[6]   = {0x55, 0x8b, 0xec, 0x83, 0xec, 0x18};             /* push ebp; mov ebp,esp; sub esp,0x18 */
+/* Blit guard (see blitguard.h): two hooks right after the Lock calls of the glyph/sprite blit 0x46f9ac. */
+static const uint8_t bg_src_e[10] = {0xc7, 0x85, 0x7c, 0xff, 0xff, 0xff, 0x6c, 0x00, 0x00, 0x00};  /* mov [ebp-0x84],0x6c */
+static const uint8_t bg_dst_e[10] = {0x0f, 0xbf, 0x45, 0xfc, 0x8b, 0x8d, 0xec, 0xfe, 0xff, 0xff};  /* movsx eax,[ebp-4]; mov ecx,[ebp-0x114] */
 static const uint8_t ws_hud_e[7]  = {0x5f, 0x5e, 0x5d, 0x5b, 0x83, 0xc4, 0x10};       /* pop edi/esi/ebp/ebx; add esp,0x10 */
 
 static const TfPatch patches_1_1a[] = {
@@ -40,6 +44,8 @@ static const TfPatch patches_1_1a[] = {
     {"ws-camera",           "Widescreen", 0x47a7e5, 5, ws_cam_e, NULL, "widescreen", ws_on_camera},
     {"ws-viewport",         "Widescreen", 0x48fa83, 6, ws_vp_e,  NULL, "widescreen", ws_on_viewport},
     {"ws-hud-exit-1",       "Widescreen", 0x41ddd8, 7, ws_hud_e, NULL, "widescreen", ws_on_hud_layout},
+    {"blit-lock-src",       "Widescreen", 0x46fb06, 10, bg_src_e, NULL, "blitguard", bg_on_lock_src},
+    {"blit-lock-dst",       "Widescreen", 0x46fb32, 10, bg_dst_e, NULL, "blitguard", bg_on_lock_dst},
     {"ws-hud-exit-2",       "Widescreen", 0x41ddfe, 7, ws_hud_e, NULL, "widescreen", ws_on_hud_layout},
 };
 
