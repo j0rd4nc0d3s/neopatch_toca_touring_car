@@ -1,0 +1,303 @@
+﻿<#
+.SYNOPSIS
+  TOCA Touring Car Championship - instalador de la correccion para Windows 10/11 (toca-fix).
+
+.DESCRIPTION
+  Pasos (cada uno pide confirmacion):
+    1. Localiza el juego ya instalado (tourcars.exe). Si no esta, se cancela.
+    2. Pide el origen: CD-ROM original o ISO montada.
+    3. Copia SOLO lo que falta (DATA, fe, help, Video, voces del idioma elegido, DLL).
+       Nunca sobrescribe un fichero existente (asi no se deshace un parche).
+    4. Aplica el parche 1.1a (lo aporta el usuario; no se distribuye aqui).
+    5. Instala dinput.dll (emulador de puertos VGA) y toca_fix.ini.
+    6. Crea un acceso directo con el icono del juego (y opcionalmente en el escritorio).
+  dgVoodoo es un paso manual y voluntario: este script no lo toca.
+
+  Siempre que se vaya a REEMPLAZAR un fichero se pregunta si se quiere copia (.bak). Por defecto: SI.
+
+.PARAMETER Yes      Acepta las respuestas por defecto (no interactivo). Lo necesario se da por parametros.
+.PARAMETER DryRun   Muestra lo que haria sin copiar ni modificar nada.
+#>
+[CmdletBinding()]
+param(
+    [string]$GameExe,
+    [string]$Source,
+    [string[]]$Languages,
+    [string]$PatchExe,
+    [string]$DllPath,
+    [ValidateSet('ask','yes','no')][string]$Discless = 'ask',
+    [ValidateSet('ask','yes','no')][string]$DesktopShortcut = 'ask',
+    [string]$CdDrive,
+    [switch]$SkipPatch,
+    [switch]$Yes,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+$script:Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+
+# ----------------------------------------------------------------- helpers ---
+function Say($t)  { Write-Host $t }
+function Step($t) { Write-Host ''; Write-Host ('== ' + $t) -ForegroundColor Cyan }
+function Warn($t) { Write-Host ('AVISO: ' + $t) -ForegroundColor Yellow }
+function Die($t)  { Write-Host ('ERROR: ' + $t) -ForegroundColor Red; exit 1 }
+
+function Ask-YesNo([string]$Question, [bool]$Default = $true) {
+    $hint = if ($Default) { 'S/n' } else { 's/N' }
+    if ($Yes) { Say ("{0} [{1}] -> {2}" -f $Question, $hint, $(if ($Default) { 'S' } else { 'N' })); return $Default }
+    while ($true) {
+        $a = (Read-Host ("{0} [{1}]" -f $Question, $hint)).Trim().ToLower()
+        if ($a -eq '') { return $Default }
+        if ($a -in @('s','si','y','yes')) { return $true }
+        if ($a -in @('n','no')) { return $false }
+    }
+}
+
+function Ask-Text([string]$Question, [string]$Default = '') {
+    if ($Yes) { return $Default }
+    $suffix = if ($Default) { " [$Default]" } else { '' }
+    $a = (Read-Host ($Question + $suffix)).Trim().Trim('"')
+    if ($a -eq '') { return $Default }
+    return $a
+}
+
+# Copia de seguridad de un fichero que se va a reemplazar. Devuelve $true si se puede continuar.
+function Backup-IfWanted([string]$Path, [string]$Label) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+    if (Ask-YesNo ("{0} ya existe y se va a reemplazar. Hacer copia de seguridad?" -f $Label) $true) {
+        $bak = $Path + '.bak'
+        if (Test-Path -LiteralPath $bak) { $bak = $Path + '.bak.' + $script:Stamp }
+        if ($DryRun) { Say "  [dry-run] copia: $bak" } else { Copy-Item -LiteralPath $Path -Destination $bak; Say "  copia: $bak" }
+    }
+}
+
+function Get-ExeInfo([string]$Path) {
+    $fs = [IO.File]::OpenRead($Path)
+    try {
+        $buf = New-Object byte[] 1024
+        [void]$fs.Read($buf, 0, 1024)
+        $pe = [BitConverter]::ToInt32($buf, 0x3c)
+        $ts = [BitConverter]::ToUInt32($buf, $pe + 8)
+        [pscustomobject]@{
+            Size  = $fs.Length
+            Built = ([datetime]'1970-01-01').AddSeconds($ts)
+        }
+    } finally { $fs.Close() }
+}
+
+# --------------------------------------------------------------- 1. juego ---
+Step '1/6  Localizar el juego instalado'
+if (-not $GameExe) {
+    $found = $null
+    foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node\Codemasters\Touring Car', 'HKLM:\SOFTWARE\Codemasters\Touring Car') {
+        try {
+            $d = (Get-ItemProperty -LiteralPath $k -ErrorAction Stop).GameDirectory
+            if ($d -and (Test-Path -LiteralPath (Join-Path $d 'tourcars.exe'))) { $found = Join-Path $d 'tourcars.exe'; break }
+        } catch { }
+    }
+    if ($found) { Say "Detectado: $found" }
+    $GameExe = Ask-Text 'Ruta de tourcars.exe (o de la carpeta del juego)' $found
+}
+if ($GameExe -and (Test-Path -LiteralPath $GameExe -PathType Container)) { $GameExe = Join-Path $GameExe 'tourcars.exe' }
+if (-not $GameExe -or -not (Test-Path -LiteralPath $GameExe -PathType Leaf)) {
+    Die 'No se encuentra tourcars.exe. El juego no esta instalado: instalalo primero desde el CD y vuelve a ejecutar este script.'
+}
+$GameExe = (Resolve-Path -LiteralPath $GameExe).ProviderPath
+$GameDir = Split-Path -Parent $GameExe
+Say "Carpeta del juego: $GameDir"
+
+# Comprobar permiso de escritura (carpetas como Archivos de programa necesitan administrador).
+try {
+    $probe = Join-Path $GameDir ('.toca_fix_write_test_' + $script:Stamp)
+    if (-not $DryRun) { Set-Content -LiteralPath $probe -Value 'x'; Remove-Item -LiteralPath $probe }
+} catch {
+    Die "No se puede escribir en $GameDir. Ejecuta el instalador como administrador (clic derecho -> Ejecutar como administrador)."
+}
+if ($DryRun) { Warn 'MODO DRY-RUN: no se modificara nada.' }
+
+# --------------------------------------------------------------- 2. origen ---
+Step '2/6  Origen (CD-ROM original o ISO montada)'
+function Test-Source([string]$p) {
+    $p -and (Test-Path -LiteralPath (Join-Path $p 'DATA') -PathType Container) -and
+            (Test-Path -LiteralPath (Join-Path $p 'speech\pc') -PathType Container)
+}
+if (-not $Source) {
+    $cands = @()
+    try {
+        $cands = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=5' | Where-Object { Test-Source ($_.DeviceID + '\') } |
+                   ForEach-Object { $_.DeviceID + '\' })
+    } catch { }
+    if ($cands.Count -gt 0) { Say ('Unidades con el CD de TOCA: ' + ($cands -join ', ')) }
+    $Source = Ask-Text 'Unidad o carpeta con el contenido del CD (p.ej. G:\)' ($cands | Select-Object -First 1)
+}
+if (-not (Test-Source $Source)) { Die "El origen '$Source' no parece el CD de TOCA (faltan DATA\ o speech\pc\)." }
+$Source = (Resolve-Path -LiteralPath $Source).ProviderPath
+Say "Origen: $Source"
+
+# -------------------------------------------------------------- 3. copiar ---
+Step '3/6  Copiar lo que falta desde el origen (nunca se sobrescribe nada)'
+$avail = @(Get-ChildItem -LiteralPath (Join-Path $Source 'speech\pc') -Directory | ForEach-Object { $_.Name })
+$have  = @()
+if (Test-Path -LiteralPath (Join-Path $GameDir 'speech\pc')) {
+    $have = @(Get-ChildItem -LiteralPath (Join-Path $GameDir 'speech\pc') -Directory | ForEach-Object { $_.Name })
+}
+Say ('Idiomas de voces en el origen: ' + ($avail -join ', '))
+if ($have.Count -gt 0) { Say ('Idiomas ya instalados:          ' + ($have -join ', ')) }
+
+if (-not $Languages) {
+    $default = if ($have.Count -gt 0) { ($have -join ',') } else { ($avail -join ',') }
+    $ans = Ask-Text 'Idiomas a instalar (separados por coma, o "todos")' $default
+    $Languages = if ($ans -eq 'todos' -or $ans -eq 'all') { $avail } else { @($ans -split '[,; ]+' | Where-Object { $_ }) }
+} elseif ($Languages.Count -eq 1 -and $Languages[0] -in @('all','todos')) { $Languages = $avail }
+$langs = @()
+foreach ($l in $Languages) {
+    $m = $avail | Where-Object { $_ -ieq $l }
+    if ($m) { $langs += $m } else { Warn "El idioma '$l' no existe en el origen; se ignora." }
+}
+
+# Lista de lo que debe existir en la carpeta del juego.
+$jobs = @()
+foreach ($d in 'DATA','fe','help','Video') { $jobs += [pscustomobject]@{ Name = $d; Rel = $d } }
+foreach ($l in $langs) { $jobs += [pscustomobject]@{ Name = "speech\pc\$l"; Rel = "speech\pc\$l" } }
+$rootFiles = 'mss32.dll','dsetup.dll','3ddriver.txt','tourcars.htm','tourlogo.gif','uninstal.exe'
+
+$copied = 0; $present = 0; $differs = @()
+function Sync-File([string]$src, [string]$dst) {
+    if (Test-Path -LiteralPath $dst -PathType Leaf) {
+        $script:present++
+        if ((Get-Item -LiteralPath $src).Length -ne (Get-Item -LiteralPath $dst).Length) { $script:differs += $dst }
+        return
+    }
+    $script:copied++
+    if ($DryRun) { return }
+    $dir = Split-Path -Parent $dst
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+    Copy-Item -LiteralPath $src -Destination $dst
+}
+foreach ($j in $jobs) {
+    $sdir = Join-Path $Source $j.Rel
+    if (-not (Test-Path -LiteralPath $sdir)) { Warn "No existe $($j.Rel) en el origen."; continue }
+    $before = $copied
+    Get-ChildItem -LiteralPath $sdir -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($Source.Length).TrimStart('\')
+        Sync-File $_.FullName (Join-Path $GameDir $rel)
+    }
+    Say ("  {0,-22} {1} ficheros copiados" -f $j.Name, ($copied - $before))
+}
+foreach ($f in $rootFiles) {
+    $s = Join-Path $Source $f
+    if (Test-Path -LiteralPath $s) { Sync-File $s (Join-Path $GameDir $f) }
+}
+Say ("Copiados: {0}   Ya existian: {1}" -f $copied, $present)
+if ($differs.Count -gt 0) {
+    Warn ("{0} ficheros ya existentes tienen distinto tamano que en el CD (no se tocan; normal si el parche los actualizo)." -f $differs.Count)
+}
+
+# --------------------------------------------------------------- 4. parche ---
+Step '4/6  Parche 1.1a'
+$info = Get-ExeInfo $GameExe
+$isV10 = ($info.Size -eq 788480)
+Say ("tourcars.exe actual: {0:N0} bytes, compilado {1:yyyy-MM-dd}" -f $info.Size, $info.Built)
+if ($SkipPatch) {
+    Say 'Parche omitido (-SkipPatch).'
+} else {
+    if ($isV10) { Say 'Es la version 1.0 (sin parchear).' }
+    else { Say 'No parece la 1.0: probablemente ya esta parcheado.' }
+    if (Ask-YesNo 'Aplicar el parche 1.1a ahora?' $isV10) {
+        if (-not $PatchExe) { $PatchExe = Ask-Text 'Ruta del parche (patchefg.exe / patchsi.exe segun tu CD)' '' }
+        if (-not $PatchExe -or -not (Test-Path -LiteralPath $PatchExe -PathType Leaf)) {
+            Warn 'No se indico un parche valido; se omite este paso.'
+        } else {
+            Backup-IfWanted $GameExe 'tourcars.exe'
+            if ($DryRun) { Say "  [dry-run] se ejecutaria: $PatchExe" }
+            else {
+                Say "Se abrira el parche. Si te pide la carpeta del juego, indica: $GameDir"
+                Start-Process -FilePath $PatchExe -WorkingDirectory (Split-Path -Parent $PatchExe) -Wait
+                $after = Get-ExeInfo $GameExe
+                Say ("tourcars.exe ahora: {0:N0} bytes, compilado {1:yyyy-MM-dd}" -f $after.Size, $after.Built)
+                if ($after.Size -eq 788480) { Warn 'El exe sigue siendo la version 1.0: el parche no parece haberse aplicado.' }
+                else { Say 'Parche aplicado.' }
+            }
+        }
+    }
+}
+
+# ------------------------------------------------------------- 5. DLL + ini ---
+Step '5/6  dinput.dll (emulador de puertos VGA) y toca_fix.ini'
+if (-not $DllPath) {
+    foreach ($c in (Join-Path $PSScriptRoot 'dinput.dll'), (Join-Path $PSScriptRoot '..\build\dinput.dll')) {
+        if (Test-Path -LiteralPath $c) { $DllPath = $c; break }
+    }
+    $DllPath = Ask-Text 'Ruta de dinput.dll' $DllPath
+}
+if (-not $DllPath -or -not (Test-Path -LiteralPath $DllPath -PathType Leaf)) {
+    Die "No se encuentra dinput.dll ('$DllPath'). Compilalo con build.sh o usa el publicado."
+}
+$DllPath = (Resolve-Path -LiteralPath $DllPath).ProviderPath
+$dstDll = Join-Path $GameDir 'dinput.dll'
+if ((Test-Path -LiteralPath $dstDll) -and ((Get-FileHash $dstDll).Hash -eq (Get-FileHash $DllPath).Hash)) {
+    Say 'dinput.dll ya esta instalada y es identica; no se cambia.'
+} else {
+    Backup-IfWanted $dstDll 'dinput.dll'
+    if ($DryRun) { Say "  [dry-run] copiar $DllPath -> $dstDll" } else { Copy-Item -LiteralPath $DllPath -Destination $dstDll -Force; Say 'dinput.dll instalada.' }
+}
+
+# Modo sin disco: solo vale si todo esta en la carpeta del juego.
+$complete = $true
+foreach ($d in 'DATA','fe','Video') { if (-not (Test-Path -LiteralPath (Join-Path $GameDir $d))) { $complete = $false } }
+foreach ($l in $langs) { if (-not (Test-Path -LiteralPath (Join-Path $GameDir "speech\pc\$l\FILELEN.DAT"))) { $complete = $false } }
+if (-not $complete -and -not $DryRun) { Warn 'Falta contenido en la carpeta del juego (DATA/fe/Video/voces): el modo sin disco no funcionaria.' }
+
+$useDiscless = switch ($Discless) {
+    'yes' { $true } 'no' { $false }
+    default { Ask-YesNo 'Opcional: jugar SIN el CD (solo si tienes el juego original; el juego usara los ficheros de esta carpeta)?' $false }
+}
+$ini = Join-Path $GameDir 'toca_fix.ini'
+$iniText = "[toca-fix]`r`nLog=0`r`nDisclessMode=$([int]$useDiscless)`r`n"
+if ((Test-Path -LiteralPath $ini) -and ((Get-Content -LiteralPath $ini -Raw) -eq $iniText)) {
+    Say 'toca_fix.ini ya tiene esa configuracion.'
+} else {
+    Backup-IfWanted $ini 'toca_fix.ini'
+    if ($DryRun) { Say "  [dry-run] escribir $ini (DisclessMode=$([int]$useDiscless))" }
+    else { [IO.File]::WriteAllText($ini, $iniText, [Text.Encoding]::ASCII); Say "toca_fix.ini escrito (DisclessMode=$([int]$useDiscless))." }
+}
+
+# --------------------------------------------------------------- 6. acceso ---
+Step '6/6  Acceso directo'
+$cd = '.'
+if (-not $useDiscless) {
+    if (-not $CdDrive) {
+        $guess = if ($Source -match '^[A-Za-z]:') { $Source.Substring(0,2) } else { '' }
+        $CdDrive = Ask-Text 'Letra de la unidad de CD-ROM que usara el juego (p.ej. G:)' $guess
+    }
+    if ($CdDrive -notmatch '^[A-Za-z]:?\\?$') { Die "Letra de unidad no valida: '$CdDrive'" }
+    $cd = $CdDrive.Substring(0,1).ToUpper() + ':'
+}
+$LaunchArgs = '"." "' + $cd + '" 0'
+$lnkName = 'TOCA Touring Cars.lnk'
+function New-Shortcut([string]$Path) {
+    if ($DryRun) { Say "  [dry-run] acceso directo: $Path  ($LaunchArgs)"; return }
+    $sh = New-Object -ComObject WScript.Shell
+    $l = $sh.CreateShortcut($Path)
+    $l.TargetPath = $GameExe
+    $l.Arguments = $LaunchArgs
+    $l.WorkingDirectory = $GameDir
+    $l.IconLocation = "$GameExe,0"
+    $l.Description = 'TOCA Touring Car Championship'
+    $l.Save()
+    Say "Acceso directo: $Path"
+}
+$lnk = Join-Path $GameDir $lnkName
+if (Test-Path -LiteralPath $lnk) { Backup-IfWanted $lnk $lnkName }
+New-Shortcut $lnk
+$wantDesk = switch ($DesktopShortcut) { 'yes' { $true } 'no' { $false } default { Ask-YesNo 'Crear tambien un acceso directo en el escritorio?' $false } }
+if ($wantDesk) {
+    $dl = Join-Path ([Environment]::GetFolderPath('Desktop')) $lnkName
+    if (Test-Path -LiteralPath $dl) { Backup-IfWanted $dl $lnkName }
+    New-Shortcut $dl
+}
+
+Step 'Listo'
+Say "Juego: $GameDir"
+Say "Lanza el juego con el acceso directo '$lnkName'."
+Say 'Para mejorar graficos/resolucion puedes copiar dgVoodoo (DDraw.dll, D3DImm.dll, dgVoodoo.conf) manualmente.'
