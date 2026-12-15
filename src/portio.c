@@ -583,6 +583,36 @@ DirectInputCreateA(HINSTANCE hinst, DWORD version, LPVOID *out, LPVOID outer)
 /* ---- fatal-exception log -------------------------------------------------- */
 /* If the game dies with an unhandled exception, write where (module + offset), the registers and whether the
  * address is inside our hook stubs, so a crash can be told apart from the game simply exiting. */
+/* Reads n bytes of our own process without faulting (a failed read just returns 0). */
+static int peek(uint32_t va, void *out, size_t n)
+{
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), (LPCVOID)(uintptr_t)va, out, n, &got) && got == n;
+}
+
+/* Walks the ebp chain (the game is compiled with frame pointers) and dumps the frame at the crash, so the
+ * arguments and locals of the faulting function can be read from the log. */
+static void crash_frames(uint32_t ebp)
+{
+    uint32_t i, frame = ebp;
+    uint32_t w[8];
+    logf_("  call chain (return addresses):");
+    for (i = 0; i < 10 && frame; i++) {
+        uint32_t pair[2];
+        if (!peek(frame, pair, sizeof pair)) break;
+        logf_(" %08x", pair[1]);
+        if (pair[0] <= frame) break;
+        frame = pair[0];
+    }
+    logf_("\r\n  frame dump (ebp-0x130 .. ebp+0x30):\r\n");
+    for (i = 0; i < (0x130 + 0x30) / 4; i += 8) {
+        uint32_t at = ebp - 0x130 + i * 4;
+        if (!peek(at, w, sizeof w)) break;
+        logf_("    ebp%+05d: %08x %08x %08x %08x %08x %08x %08x %08x\r\n", (int)(at - ebp),
+              w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]);
+    }
+}
+
 static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
 {
     const CONTEXT *c = ep->ContextRecord;
@@ -608,6 +638,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
               (unsigned long)ep->ExceptionRecord->ExceptionInformation[1]);
     logf_("  eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx ebp=%08lx esp=%08lx\r\n",
           c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    crash_frames((uint32_t)c->Ebp);
     return EXCEPTION_CONTINUE_SEARCH;   /* let Windows handle it as before */
 }
 
