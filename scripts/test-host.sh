@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Build and run the host unit tests of the pure patch-table core (needs only gcc, no game, no Wine).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+OUT="${TMPDIR:-/tmp}/toca_patchtab_test.$$"
+trap 'rm -f "$OUT"' EXIT
+gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" \
+    tests/patchtab_test.c src/sha256.c src/patchtab.c src/patches_1_1a.c
+"$OUT"
