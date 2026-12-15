@@ -17,7 +17,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 #### Fixed
 
-- `DisclessMode=1` did not enable the single-player modes without a disc: the game treats a CD path equal to the game path as "no CD" before it asks for the drive type. On the 1.1a exe a checked 5-byte patch (`nocd-argcmp`) fixes it. Not yet confirmed with the real game.
+- `DisclessMode=1` did not enable the single-player modes without a disc: the game answers "no CD" whenever the CD path equals the game path, whatever the drive type. Confirmed with the real game. On the 1.1a exe a checked 5-byte patch (`nocd-argcmp`) fixes it.
 
 ### Español
 
@@ -28,7 +28,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 #### Corregido
 
-- `DisclessMode=1` no habilitaba los modos de un jugador sin disco: el juego toma una ruta de CD igual a la de la carpeta del juego como "sin CD" antes de preguntar por el tipo de unidad. En el exe 1.1a lo corrige un parche comprobado de 5 bytes (`nocd-argcmp`). Aún sin confirmar con el juego real.
+- `DisclessMode=1` no habilitaba los modos de un jugador sin disco: el juego responde "sin CD" siempre que la ruta del CD sea igual a la de la carpeta del juego, sea cual sea el tipo de unidad. Confirmado con el juego real. En el exe 1.1a lo corrige un parche comprobado de 5 bytes (`nocd-argcmp`).
 
 ## [1.0.0] - 2026-12-15
 

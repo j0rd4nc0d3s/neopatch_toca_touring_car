@@ -423,7 +423,17 @@ static void apply_patches(const char *exe_path, const char *ini_path)
     uint8_t *buf, digest[32];
     char hex[65];
     const TfBuild *b;
-    size_t i;
+    size_t i, j;
+    int any = 0;
+
+    /* Do not read and hash a 790 KB exe under the loader lock if no patch is switched on. */
+    for (i = 0; i < tf_nbuilds && !any; i++)
+        for (j = 0; j < tf_builds[i].npatches; j++)
+            if (GetPrivateProfileIntA("toca-fix", tf_builds[i].patches[j].ini_key, 0, ini_path) != 0) { any = 1; break; }
+    if (!any) {
+        logf_("patches: none switched on in toca_fix.ini, exe not read\r\n");
+        return;
+    }
 
     f = CreateFileA(exe_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
                     OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -434,7 +444,7 @@ static void apply_patches(const char *exe_path, const char *ini_path)
     size = GetFileSize(f, NULL);
     buf = (size != INVALID_FILE_SIZE && size) ? (uint8_t *)HeapAlloc(GetProcessHeap(), 0, size) : NULL;
     if (!buf || !ReadFile(f, buf, size, &got, NULL) || got != size) {
-        logf_("patches: cannot read exe (error %lu), nothing patched\r\n", GetLastError());
+        logf_("patches: cannot read exe (size=%lu read=%lu error=%lu), nothing patched\r\n", size, got, GetLastError());
         if (buf) HeapFree(GetProcessHeap(), 0, buf);
         CloseHandle(f);
         return;

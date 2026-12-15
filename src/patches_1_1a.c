@@ -7,7 +7,7 @@
 
 /* nocd-argcmp: the CD check at 0x4687d2 answers "CD present" only if the HD path and the CD path
  * (the first two command-line tokens) differ AND GetDriveTypeA("X:\") is a CD-ROM. DisclessMode
- * starts the game with both paths equal, so the drive type was never even asked.
+ * starts the game with both paths equal, so the equal-paths flag forced "no CD" whatever the drive type.
  * At 0x468812 the strcmp result is turned into "paths are equal":  neg eax / sbb eax,eax / inc eax.
  * We replace that with  xor eax,eax / nop x3  so "paths are equal" is always false. */
 static const uint8_t nocd_expect[5] = {0xf7, 0xd8, 0x1b, 0xc0, 0x40};
