@@ -1,0 +1,163 @@
+# TOCA Touring Car Championship (1997) - arreglo para Windows 10/11
+
+**Hace que TOCA Touring Car Championship (Codemasters, 1997, PC) arranque en Windows 10 y 11 en lugar de cerrarse con el error `0xC0000096`.**
+
+Esta herramienta trabaja sobre **tu propia copia del juego**. Pregunta antes de cada paso y guarda una copia de seguridad de cualquier fichero que reemplace (puedes decir que no).
+
+[Read in English](README.md)
+
+---
+
+## Nota legal
+
+- **No se incluye ni se distribuye ningún fichero del juego.** Necesitas tu propia copia del juego (el CD original o una ISO de él). Los ficheros se copian de *tu* disco a *tu* carpeta del juego en *tu* PC.
+- **El parche 1.1a del juego no está incluido.** Lo aportas tú (`patchefg.exe` o `patchsi.exe`, según tu disco).
+- **dgVoodoo no está incluido.** Es un extra opcional y manual, con su propia licencia: <https://github.com/dege-diosg/dgVoodoo2>.
+- Es un proyecto aficionado no oficial, sin relación con la desarrolladora ni la editora del juego. "TOCA Touring Car Championship" y "Codemasters" pertenecen a sus propietarios. La licencia MIT de este repositorio cubre solo los ficheros que contiene; no da ningún derecho sobre el juego.
+
+## ¿Cuál es el problema?
+
+Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta gráfica mediante las instrucciones del procesador `IN` y `OUT`. El juego lo hace para fijar su paleta de colores. Windows 10/11 lo prohíbe y cierra el juego con el error `0xC0000096`. Los wrappers gráficos como dgVoodoo no pueden ayudar, porque el fallo ocurre antes de usar DirectDraw.
+
+## ¿Qué hace esta herramienta?
+
+| Parte | Qué hace |
+|---|---|
+| `dinput.dll` | Una pequeña librería que se coloca junto a `tourcars.exe`. El juego la carga (pide `dinput.dll`) y emula esas instrucciones prohibidas, así que el juego ya no se cierra. Todo lo demás lo pasa al DirectInput real de Windows. |
+| `Install-TocaFix.bat` / `.ps1` | Un instalador guiado. Localiza el juego, copia los ficheros que faltan desde tu CD/ISO, ejecuta el parche 1.1a que aportas tú, instala `dinput.dll` y `toca_fix.ini`, y crea un acceso directo con el icono del juego. |
+| `toca_fix.ini` | Dos ajustes opcionales junto al juego (mira [Opciones](#opciones-toca_fixini)). Ambos están **desactivados por defecto**. |
+| `selftest\portio_test.exe` | Un autotest que comprueba en tu PC que la emulación funciona. No necesita el juego. |
+
+## Qué necesitas
+
+- Windows 10 u 11.
+- **El juego ya instalado**, de modo que exista `tourcars.exe` en su carpeta. (El `setup.exe` original no se ejecuta en Windows 10/11; el instalador de esta herramienta necesita que exista la carpeta del juego y se cancela si no encuentra `tourcars.exe`.)
+- **Tu CD original o una ISO montada** (cualquier unidad o carpeta que contenga `DATA\` y `speech\pc\`).
+- **El parche 1.1a** (`patchefg.exe` / `patchsi.exe`), aportado por ti.
+- Opcional: **dgVoodoo2**, para mejores gráficos y resolución (manual, no incluido y el instalador no lo toca).
+
+## Paso a paso (sin conocimientos técnicos)
+
+1. **Descarga el zip.** Abre la [página de Releases](../../releases/latest) y descarga `neopatch_toca_touring_car-vX.Y.Z.zip`.
+2. **Descomprímelo.** Clic derecho sobre el zip y **Extraer todo...** (no ejecutes nada desde dentro del zip).
+3. **Monta la ISO** si usas una: clic derecho sobre el `.iso` y **Montar**. Si tienes el CD físico, ponlo en la unidad.
+4. **Abre el instalador.** Haz doble clic en **`Install-TocaFix.bat`**.
+   - Si Windows dice *"Windows protegió su PC"*, pulsa **Más información** y luego **Ejecutar de todas formas**. El instalador es texto plano: puedes abrir `Install-TocaFix.ps1` con el Bloc de notas y leer exactamente qué hace.
+   - Si el juego está en una carpeta protegida como `C:\Program Files (x86)`, haz clic derecho sobre `Install-TocaFix.bat` y elige **Ejecutar como administrador**; si no, el instalador se detiene con un mensaje.
+5. **Responde a las preguntas.** El instalador muestra lo que va a hacer y pregunta antes de cada paso. Las preguntas acaban en `[S/n]` o `[s/N]`: la letra en mayúscula es la respuesta por defecto, así que basta pulsar Enter para aceptarla; escribe `s` para sí y `n` para no:
+   1. *¿Dónde está el juego?* Intenta encontrar `tourcars.exe` por sí mismo. Truco: clic derecho en el acceso directo del juego y **Abrir ubicación del archivo**.
+   2. *¿Dónde está el CD?* Elige la unidad de CD o la ISO montada (por ejemplo `G:\`).
+   3. *¿Qué idiomas de voces instalar?* Ofrece los que existen en tu disco.
+   4. *¿Aplicar el parche 1.1a?* Si dices que sí, indica la ruta del parche que has descargado; se abre su ventana y la sigues.
+   5. *¿Jugar sin el CD?* La respuesta por defecto es **No**. Mira [Jugar sin el disco](#jugar-sin-el-disco-disclessmode-opcional).
+   6. *¿Crear también un acceso directo en el escritorio?* Opcional.
+   - Siempre que el instalador vaya a **reemplazar** un fichero, pregunta si quieres conservar una copia `.bak` (por defecto: sí).
+6. **Listo.** Arranca el juego con el acceso directo **TOCA Touring Cars** que ha creado el instalador (no con `tourcars.exe` directamente: el juego necesita sus argumentos de arranque; si no, muestra *"You cannot run the TourCars.exe program directly !"*).
+
+¿Quieres ver antes qué pasaría? Ejecútalo desde una terminal con `-DryRun`: muestra los pasos y no cambia nada.
+
+### Opciones del instalador (avanzado)
+
+`Install-TocaFix.bat` pasa sus argumentos al script, para uso no interactivo:
+
+`-Yes -GameExe <ruta> -Source <ruta> -Languages <lista|all> -PatchExe <ruta> -DllPath <ruta> -Discless yes|no -DesktopShortcut yes|no -CdDrive G: -SkipPatch -DryRun`
+
+## Opciones (`toca_fix.ini`)
+
+El fichero está junto a `tourcars.exe`. Lo crea el instalador; el zip incluye además un ejemplo.
+
+```ini
+[toca-fix]
+Log=0            ; 1 = escribe toca_portio.log / toca_portio_summary.log / toca_files.log (diagnóstico)
+DisclessMode=0   ; 1 = jugar desde la carpeta del juego sin el CD
+```
+
+Las dos opciones valen `0` (desactivadas) si el fichero no existe o la opción no está escrita.
+
+### Jugar sin el disco (`DisclessMode`, opcional)
+
+Un ajuste opcional para PCs sin lector de CD, o para quien no quiere insertar el disco cada vez. Está **desactivado por defecto** y lo activas tú (el instalador lo pregunta, con *No* por defecto, o editas `toca_fix.ini`).
+
+- Con `DisclessMode=1` el juego lee `DATA`, `Video`, `fe` y las voces de **su propia carpeta**, así que la instalación debe estar completa: el instalador las copia antes desde tu propio CD/ISO. No instala nada que el juego no tenga ya de tu propia copia.
+- **No hay ninguna protección anticopia que quitar.** El juego solo comprueba que la letra de unidad que recibe sea de *tipo* CD-ROM (no busca un disco especial). Con esta opción el acceso directo pasa `"." "." 0` y `dinput.dll` responde "CD-ROM" para esa unidad ficticia `.:\`. Las unidades reales no se tocan.
+- **Este proyecto solo ofrece la opción; cada usuario es responsable de cómo la usa.** Debes poseer tu copia original del juego. No la uses con una copia que no sea tuya.
+- Sin la opción (`DisclessMode=0`) el acceso directo pasa la letra de la unidad de CD (por ejemplo `"." "G:" 0`) y el disco original debe estar en esa unidad.
+- **Aún no verificado con el juego real**: solo lo cubre el autotest automático (mira [Estado](#estado-y-limitaciones)).
+
+## Jugar con mejores gráficos (dgVoodoo, opcional)
+
+Es un paso manual que el instalador no hace. Descarga dgVoodoo2 de su propia página y copia `DDraw.dll`, `D3DImm.dll` y `dgVoodoo.conf` junto a `tourcars.exe`. Hazlo **después** de ejecutar el instalador. Se han probado resoluciones como 1600x1200.
+
+## Estado y limitaciones
+
+Verificado:
+
+- El autotest `portio_test.exe` pasa (lecturas/escrituras de paleta, `rep outsb/insb`, `OUT` de 16 bits, sondeo del retrazado y las opciones), en ambos modos: con un `toca_fix.ini` (`Log=1`, `DisclessMode=1`) y con `--plain` (sin `.ini`). Se ejecuta en la CI con cada cambio. Sin la DLL, el mismo programa muere con `0xC0000096`.
+- **Con el juego real (2026-12-15):** `tourcars.exe` (parcheado 1.1a) + este `dinput.dll` + dgVoodoo2 funciona en Windows 11 con imagen y sonido correctos, lanzado como `Tourcars.exe "." "G:" 0` con el CD original en la unidad `G:`.
+- El instalador se probó en una carpeta limpia que solo tenía el `tourcars.exe` v1.0, con el CD original en inglés como origen: 781 ficheros copiados, idénticos a los del CD; una segunda ejecución no copia nada; reemplazar `toca_fix.ini` o el acceso directo crea copias `.bak`; el dry run no cambia nada; si falta `tourcars.exe`, se cancela.
+
+**Aún sin probar:**
+
+- El **paso del parche** de principio a fin (necesita la ventana gráfica del propio parche).
+- **Arrancar el juego desde una instalación limpia** hecha con este instalador.
+- **`DisclessMode=1` con el juego real** (solo lo cubre el autotest).
+
+Limitaciones conocidas:
+
+- **Los vídeos Indeo IV41 no se reproducen**, salvo la intro de Codemasters. Windows registra "requires Indeo IV41 decoders".
+- Sin ruta de CD (`DisclessMode` desactivado y sin disco) el menú de *empezar partida* solo ofrece LAN/COMM, porque las entradas de un jugador necesitan la comprobación de "CD presente".
+- El instalador solo reconoce como "sin parchear" el `tourcars.exe` v1.0 (788.480 bytes); cualquier otra versión se supone ya parcheada.
+
+## Deshacer
+
+Borra `dinput.dll` (y `toca_fix.ini`) de la carpeta del juego. No se modifica nada más. Si hiciste una copia `.bak` de un fichero que el instalador reemplazó, renómbrala de nuevo (activa *Ver -> Mostrar -> Extensiones de nombre de archivo* en el Explorador).
+
+## Problemas frecuentes
+
+| Qué ves | Qué significa / qué hacer |
+|---|---|
+| *"No se encuentra tourcars.exe"* | El juego no está instalado en esa carpeta. Instálalo primero y vuelve a ejecutar el instalador. |
+| *"No se puede escribir en ..."* | El juego está en una carpeta protegida. Clic derecho sobre `Install-TocaFix.bat` y **Ejecutar como administrador**. |
+| *"El origen ... no parece el CD de TOCA"* | La carpeta o unidad debe contener `DATA\` y `speech\pc\`. Monta la ISO o inserta el disco y vuelve a probar. |
+| La ventana negra se cierra al instante | Abre `Install-TocaFix.bat` desde la carpeta descomprimida, no desde dentro del zip. |
+| El juego se cierra al arrancar con `0xC0000096` | `dinput.dll` no está junto a `tourcars.exe`, o arrancas el juego desde otra copia de la carpeta. |
+| Los vídeos salen negros o faltan | Limitación conocida (Indeo IV41), mira arriba. |
+| Un antivirus protesta | Una DLL que emula instrucciones del procesador puede parecer rara a un antivirus. El código fuente está en `src/portio.c` y puedes compilarla tú. |
+
+## Comprueba tu descarga
+
+Cada release incluye un fichero `SHA256SUMS` y una atestación de procedencia de la compilación:
+
+```
+sha256sum -c SHA256SUMS
+gh attestation verify neopatch_toca_touring_car-vX.Y.Z.zip --repo j0rd4nc0d3s/neopatch_toca_touring_car
+```
+
+En Windows PowerShell: `Get-FileHash .\neopatch_toca_touring_car-vX.Y.Z.zip` y compara el resultado con `SHA256SUMS`.
+
+## Para desarrolladores
+
+```
+src/portio.c           la DLL proxy (emulación de puertos VGA + opciones)
+tests/portio_test.c    el autotest
+installer/             Install-TocaFix.bat / .ps1 y un toca_fix.ini de ejemplo
+scripts/               build-release.sh, extract-changelog.sh, check-no-binaries.sh, harden-repo.sh
+build.sh               compila build/dinput.dll y build/portio_test.exe
+.github/               workflows de CI, release y CodeQL, CODEOWNERS, SECURITY.md, plantilla de PR, Dependabot
+```
+
+- **Compilar:** `./build.sh` (necesita `mingw-w64`, compilador `i686-w64-mingw32-gcc`). El test debe ejecutarse en Windows junto a `dinput.dll`: `portio_test.exe` y `portio_test.exe --plain`.
+- **Publicar una versión:** añade la versión a `CHANGELOG.md` (en inglés y español), haz merge a `main` y empuja un tag como `v1.0.0`. El workflow comprueba el tag, compila, ejecuta los tests, empaqueta `neopatch_toca_touring_car-<tag>.zip`, escribe `SHA256SUMS`, atesta la compilación y crea la release de GitHub con las notas tomadas del changelog.
+- **Pull requests:** mira [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md). No subas nunca ficheros del juego, parches del juego ni dgVoodoo.
+
+### Notas técnicas
+
+- Causa raíz: `tourcars.exe` programa la paleta DAC de la VGA (puertos `0x3C7`/`0x3C8`/`0x3C9`; por ejemplo la rutina de lectura de paleta en la VA `0x49EA8A` falla en `0x49EA9E`) y sondea el retrazado vertical (puerto `0x3DA`, VA `0x482B96` y `0x49CFF7`). Windows NT lanza `STATUS_PRIVILEGED_INSTRUCTION`. Firma de WER: `tourcars.exe`, offset de fallo `0x0009ea9e`, excepción `0xc0000096`.
+- `dinput.dll` instala un manejador vectorizado de excepciones que emula la instrucción contra un pequeño modelo del DAC VGA y del registro de estado (retrazado falso a 60 Hz) y continúa. `DirectInputCreateA` se reenvía a `SysWOW64\dinput.dll`.
+- La comprobación de "CD presente" (versión parcheada, VA `0x4687D2`): `present = (argv[0] != argv[1]) && GetDriveTypeA("<primer carácter de argv[1]>:\") == DRIVE_CDROM`. Solo mira el *tipo* de unidad, no el medio.
+- Línea de arranque que usa el setup original: `"<GameDir>\Tourcars.exe" "<GameDir>" "<CDPath>" <CardHintIndex>` (exactamente tres elementos en la v1.0; la versión 1.1a admite también un cuarto, `BILINEAR_CARS`).
+- Se vieron dos versiones: la del CD (marca de tiempo PE 1998-01-23) y la parcheada 1.1a (1998-01-14), del mismo tamaño, con código distinto y el mismo código VGA. La v1.0 (788.480 bytes) es lo que el instalador considera "aún sin parchear".
+
+## Licencia
+
+[MIT](LICENSE). Cubre solo los ficheros de este repositorio, no el juego.
