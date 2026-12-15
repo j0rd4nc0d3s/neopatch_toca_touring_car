@@ -81,11 +81,11 @@ static void logf_(const char *fmt, ...)
 
 /* Used by hooks in other files. */
 void tf_log_str(const char *s) { logf_("%s", s); }
-int tf_opt_horplus(void) { return g_opt_horplus; }
 
 /* Options from toca_fix.ini (next to the exe). All default to 0 = off. */
 static int g_opt_log;       /* Log=1          : write toca_portio*.log and toca_files.log      */
 static int g_opt_horplus = 1; /* HorPlus=0 : diagnostic, keep the 854 mode but do not scale the projection */
+int tf_opt_horplus(void) { return g_opt_horplus; }
 static int g_opt_discless;  /* DisclessMode=1 : answer "CD-ROM" for the ".:\" pseudo drive    */
 
 static void write_summary(void)
