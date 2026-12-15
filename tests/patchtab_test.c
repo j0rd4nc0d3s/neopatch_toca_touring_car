@@ -254,14 +254,11 @@ int main(void)
     {
         static const char H[] = "8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba";
         static const struct { const char *name; uint32_t va; size_t len; const char *bytes; } hk[] = {
-            {"ws-sprite-basis", 0x487d0f, 6, "\x8b\x45\x10\x8b\x4d\x10"},
             {"ws-enum-8bit",    0x49f67d, 6, "\x55\x8b\xec\x83\xec\x0c"},
         };
         const TfBuild *b = tf_find_build(H);
         size_t w, i;
-        uint8_t frame[0x200];
-        float *f4c, *f3c, *f2c, *other;
-        for (w = 0; b && w < 2; w++) {
+        for (w = 0; b && w < 1; w++) {
             const TfPatch *f = NULL;
             char msg[96];
             for (i = 0; i < b->npatches; i++) if (strcmp(b->patches[i].name, hk[w].name) == 0) f = &b->patches[i];
@@ -269,14 +266,12 @@ int main(void)
             CHECK(f && f->va == hk[w].va && f->len == hk[w].len && f->hook && f->group && strcmp(f->group, "widescreen") == 0 &&
                   strcmp(f->ini_key, "Widescreen") == 0 && memcmp(f->expect, hk[w].bytes, hk[w].len) == 0, msg);
         }
-        /* sprite basis: x column of the 3x3 the billboard routine builds at ebp-0x4c / -0x3c / -0x2c */
-        memset(frame, 0, sizeof frame);
-        f4c = (float *)(frame + 0x100 - 0x4c); f3c = (float *)(frame + 0x100 - 0x3c); f2c = (float *)(frame + 0x100 - 0x2c);
-        other = (float *)(frame + 0x100 - 0x48);
-        *f4c = 1.0f; *f3c = 2.0f; *f2c = 4.0f; *other = 8.0f;
-        ws_scale_basis_x(frame + 0x100, 0.75f);
-        CHECK(*f4c == 0.75f && *f3c == 1.5f && *f2c == 3.0f && *other == 8.0f,
-              "ws_scale_basis_x scales only the three x entries of the billboard basis");
+        {
+            /* 0x487b0e is the vertex LIGHTING routine (writes vertex colours), not a sprite projector: never hook it */
+            int found = 0;
+            for (i = 0; b && i < b->npatches; i++) if (b->patches[i].va >= 0x487b0e && b->patches[i].va < 0x487ef9) found = 1;
+            CHECK(!found, "no patch inside the vertex lighting routine 0x487b0e..0x487ef9");
+        }
         {
             uint32_t seen = 0;
             CHECK(ws_enum_keep(320, 240, 8, &seen) == 1 && ws_enum_keep(512, 384, 8, &seen) == 1 &&

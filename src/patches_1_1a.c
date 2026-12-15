@@ -35,7 +35,6 @@ static const uint8_t ws_vp_e[6]   = {0x55, 0x8b, 0xec, 0x83, 0xec, 0x18};       
 /* Blit guard (see blitguard.h): two hooks right after the Lock calls of the glyph/sprite blit 0x46f9ac. */
 static const uint8_t bg_src_e[10] = {0xc7, 0x85, 0x7c, 0xff, 0xff, 0xff, 0x6c, 0x00, 0x00, 0x00};  /* mov [ebp-0x84],0x6c */
 static const uint8_t bg_dst_e[10] = {0x0f, 0xbf, 0x45, 0xfc, 0x8b, 0x8d, 0xec, 0xfe, 0xff, 0xff};  /* movsx eax,[ebp-4]; mov ecx,[ebp-0x114] */
-static const uint8_t ws_spr_e[6]  = {0x8b, 0x45, 0x10, 0x8b, 0x4d, 0x10};             /* mov eax,[ebp+0x10]; mov ecx,[ebp+0x10] */
 static const uint8_t ws_enum_e[6] = {0x55, 0x8b, 0xec, 0x83, 0xec, 0x0c};             /* push ebp; mov ebp,esp; sub esp,0xc */
 static const uint8_t ws_hud_e[7]  = {0x5f, 0x5e, 0x5d, 0x5b, 0x83, 0xc4, 0x10};       /* pop edi/esi/ebp/ebx; add esp,0x10 */
 
@@ -53,7 +52,6 @@ static const TfPatch patches_1_1a[] = {
     {"ws-hud-exit-1",       "Widescreen", 0x41ddd8, 7, ws_hud_e, NULL, "widescreen", ws_on_hud_layout},
     {"blit-lock-src",       "Widescreen", 0x46fb06, 10, bg_src_e, NULL, "blitguard", bg_on_lock_src},
     {"blit-lock-dst",       "Widescreen", 0x46fb32, 10, bg_dst_e, NULL, "blitguard", bg_on_lock_dst},
-    {"ws-sprite-basis",     "Widescreen", 0x487d0f, 6, ws_spr_e, NULL, "widescreen", ws_on_sprite_basis},
     {"ws-enum-8bit",        "Widescreen", 0x49f67d, 6, ws_enum_e, NULL, "widescreen", ws_on_enum_mode},
     {"ws-hud-exit-2",       "Widescreen", 0x41ddfe, 7, ws_hud_e, NULL, "widescreen", ws_on_hud_layout},
 };

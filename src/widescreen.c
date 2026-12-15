@@ -36,13 +36,6 @@ int ws_anchor_x(int x640, int w)
     return x640 + (WS_WIDTH - WS_BASE_W);
 }
 
-void ws_scale_basis_x(uint8_t *ebp, float k)
-{
-    *(float *)(ebp - 0x4c) *= k;
-    *(float *)(ebp - 0x3c) *= k;
-    *(float *)(ebp - 0x2c) *= k;
-}
-
 /* The game keeps the first 20 enumerated modes per bit depth and expects 320x240, 512x384 and 640x480 first, but
  * dgVoodoo lists every size once per refresh rate and offers many more sizes. Keep exactly the sizes the game
  * handles, each once: 8 bpp (menus) 320x240, 512x384, 640x480; 16 bpp (races) those plus 854x480. */
@@ -104,12 +97,6 @@ void ws_on_viewport(TfRegs *r)
     }
 }
 
-/* The billboard/flare routine projects with its own 3x3 basis, not the clip matrix: apply Hor+ to its x entries. */
-void ws_on_sprite_basis(TfRegs *r)
-{
-    if (g_full) ws_scale_basis_x((uint8_t *)(uintptr_t)r->ebp, WS_K);
-}
-
 /* DDSURFACEDESC at [esp+4]: +8 height, +0xc width, +0x54 bits per pixel. The 8-bit list is only used by the menus,
  * which must stay 640x480 (dgVoodoo then centres them); a bpp of 0 makes the callback skip the entry. Only exact
  * sizes pass (ws_enum_keep), because the slot patch lets any width with height 480 through the game's own filter. */
@@ -161,6 +148,5 @@ void ws_on_hud_layout(TfRegs *r)
 void ws_on_camera(TfRegs *r) { (void)r; }
 void ws_on_viewport(TfRegs *r) { (void)r; }
 void ws_on_hud_layout(TfRegs *r) { (void)r; }
-void ws_on_sprite_basis(TfRegs *r) { (void)r; }
 void ws_on_enum_mode(TfRegs *r) { (void)r; }
 #endif
