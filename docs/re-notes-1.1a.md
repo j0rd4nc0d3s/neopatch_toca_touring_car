@@ -56,3 +56,10 @@ AuToMaNiAk005 widescreen fix (v1.0, diffed against the original exe).
 ## Widescreen rule used
 After the layout (with the 854 mode): proportional rects get `x640 = round(x * 640 / 854)`, rev-counter rects are
 already in 640 units; then `x = x640 + {0, 107, 214}` by the third of 640 the rect centre (`x640 + w/2`) falls in.
+
+## Sprites and the menu mode (found with in-game screenshots)
+- Billboard/flare routine 0x487b0e projects with its own 3x3 basis (stack floats at ebp-0x4c/-0x3c/-0x2c are the x
+  column, from 0x4b9920/30/40 times 0x634508..), not with the clip matrix: Hor+ is applied by scaling those three
+  floats right after they are stored (hook 0x487d0f, only while the 854 viewport is active).
+- The menus use the 8-bit mode list, index 2 (0x468348). dgVoodoo's list put 854x480 there, so the callback entry
+  (hook 0x49f67d) hides 854x480 at 8 bpp: the menus run at 640x480 and dgVoodoo centres them.

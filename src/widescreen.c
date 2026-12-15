@@ -36,6 +36,18 @@ int ws_anchor_x(int x640, int w)
     return x640 + (WS_WIDTH - WS_BASE_W);
 }
 
+void ws_scale_basis_x(uint8_t *ebp, float k)
+{
+    *(float *)(ebp - 0x4c) *= k;
+    *(float *)(ebp - 0x3c) *= k;
+    *(float *)(ebp - 0x2c) *= k;
+}
+
+int ws_enum_keep(int w, int h, int bpp)
+{
+    return !(w == WS_WIDTH && h == 480 && bpp == 8);
+}
+
 #if defined(_WIN32)
 #include <stdio.h>
 void tf_log_str(const char *s);   /* portio.c */
@@ -80,6 +92,30 @@ void ws_on_viewport(TfRegs *r)
     }
 }
 
+/* The billboard/flare routine projects with its own 3x3 basis, not the clip matrix: apply Hor+ to its x entries. */
+void ws_on_sprite_basis(TfRegs *r)
+{
+    if (g_full) ws_scale_basis_x((uint8_t *)(uintptr_t)r->ebp, WS_K);
+}
+
+/* DDSURFACEDESC at [esp+4]: +8 height, +0xc width, +0x54 bits per pixel. The 8-bit list is only used by the menus,
+ * which must stay 640x480 (dgVoodoo then centres them); a bpp of 0 makes the callback skip the entry. */
+void ws_on_enum_mode(TfRegs *r)
+{
+    static int logged;
+    uint8_t *d = *(uint8_t **)(uintptr_t)(r->esp + 4);
+    int h, w, bpp;
+    if (!d) return;
+    h = *(int *)(d + 8); w = *(int *)(d + 0xc); bpp = *(int *)(d + 0x54);
+    if (logged < 48) {
+        char l[96];
+        logged++;
+        snprintf(l, sizeof l, "enum mode %dx%dx%d%s\r\n", w, h, bpp, ws_enum_keep(w, h, bpp) ? "" : "  (hidden from the menu list)");
+        tf_log_str(l);
+    }
+    if (!ws_enum_keep(w, h, bpp)) *(int *)(d + 0x54) = 0;
+}
+
 /* Screen rects laid out proportionally to the width (the single-player HUD). */
 static const uint32_t prop_rects[] = {
     0x4c2ff0, 0x4c3020, 0x4c3040, 0x4c30b8, 0x4c30e8, 0x4c3100,
@@ -110,4 +146,6 @@ void ws_on_hud_layout(TfRegs *r)
 void ws_on_camera(TfRegs *r) { (void)r; }
 void ws_on_viewport(TfRegs *r) { (void)r; }
 void ws_on_hud_layout(TfRegs *r) { (void)r; }
+void ws_on_sprite_basis(TfRegs *r) { (void)r; }
+void ws_on_enum_mode(TfRegs *r) { (void)r; }
 #endif
