@@ -57,6 +57,44 @@ int main(void)
     printf("[3] build lookup\n");
     CHECK(tf_find_build("nope") == NULL, "unknown hash -> NULL");
 
+    printf("[4] 1.1a build entry\n");
+    {
+        static const char H[] = "8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba";
+        const TfBuild *b = tf_find_build(H);
+        size_t bi, pi, pj, k;
+        CHECK(b != NULL && b->npatches == 1 && strcmp(b->patches[0].name, "nocd-argcmp") == 0,
+              "1.1a hash found, one patch named nocd-argcmp");
+        for (bi = 0; bi < tf_nbuilds; bi++) {
+            const TfBuild *x = &tf_builds[bi];
+            int hexok = strlen(x->sha256_hex) == 64;
+            for (k = 0; hexok && k < 64; k++) {
+                char c = x->sha256_hex[k];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) hexok = 0;
+            }
+            CHECK(hexok, "build hash is 64 lowercase hex chars");
+            for (pi = 0; pi < x->npatches; pi++) {
+                const TfPatch *p = &x->patches[pi];
+                CHECK(p->len >= 1 && p->len <= 16, "patch length 1..16");
+                CHECK(memcmp(p->expect, p->repl, p->len) != 0, "patch changes something");
+                CHECK(p->va >= 0x401000 && p->va + p->len <= 0x4abdbc, "patch lies inside .text of 1.1a");
+                for (pj = pi + 1; pj < x->npatches; pj++) {
+                    const TfPatch *q = &x->patches[pj];
+                    CHECK(p->va + p->len <= q->va || q->va + q->len <= p->va, "patches do not overlap");
+                }
+            }
+        }
+        if (b) {
+            static const uint8_t fx[12] = {0x03,0x00,0x83,0xc4,0x08,0xf7,0xd8,0x1b,0xc0,0x40,0x89,0x45};
+            static const uint8_t want[12] = {0x03,0x00,0x83,0xc4,0x08,0x31,0xc0,0x90,0x90,0x90,0x89,0x45};
+            uint8_t buf[12];
+            memcpy(buf, fx, 12);
+            CHECK(tf_patch_apply(&b->patches[0], 1, buf + 5) == TF_PATCH_APPLIED && memcmp(buf, want, 12) == 0,
+                  "nocd-argcmp turns neg/sbb/inc into xor eax,eax + 3 nops");
+            CHECK(b->patches[0].va == 0x468812 && strcmp(b->patches[0].ini_key, "DisclessMode") == 0,
+                  "nocd-argcmp at 0x468812, switched by DisclessMode");
+        }
+    }
+
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");
     return g_fail ? 1 : 0;
 }
