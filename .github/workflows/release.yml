@@ -1,0 +1,104 @@
+name: Release
+
+# Pushing a tag like v1.0.0 builds, tests and publishes a GitHub release with the zip.
+# Only the "publish" job gets write permissions; everything else is read-only.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag format, CHANGELOG section and branch
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' is not like v1.0.0"; exit 1
+          fi
+          if ! scripts/extract-changelog.sh "$TAG" > /dev/null; then
+            echo "::error::CHANGELOG.md has no section for $TAG. Add '## [${TAG#v}]' (English and Spanish) and tag again."; exit 1
+          fi
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::The tagged commit is not on main. Releases are only built from main."; exit 1
+          fi
+
+  ci:
+    name: ci
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publish:
+    name: publish
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the provenance attestation
+      attestations: write   # store the provenance attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same dinput.dll / portio_test.exe that the test job ran.
+      - name: Download build output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: toca-fix-build
+          path: build
+
+      - name: Package the zip
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          scripts/build-release.sh "$TAG"
+          cd dist
+          sha256sum "neopatch_toca_touring_car-${TAG}.zip" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/neopatch_toca_touring_car-*.zip
+
+      - name: Write release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            scripts/extract-changelog.sh "$TAG"
+            echo
+            echo '---'
+            echo
+            echo "**Verify / Verificar:** \`sha256sum -c SHA256SUMS\` · \`gh attestation verify neopatch_toca_touring_car-${TAG}.zip --repo $GITHUB_REPOSITORY\`"
+          } > dist/release-notes.md
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" \
+            "dist/neopatch_toca_touring_car-${TAG}.zip" \
+            dist/SHA256SUMS \
+            --verify-tag \
+            --title "$TAG" \
+            --notes-file dist/release-notes.md
