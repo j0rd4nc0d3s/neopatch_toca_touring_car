@@ -539,6 +539,7 @@ static void apply_patches(const char *exe_path, const char *ini_path)
         const TfPatch *p = &b->patches[i];
         void *at = (void *)(uintptr_t)p->va;
         DWORD old;
+        char off_msg[64];
         static const char *const why[] = {"off", "applied", "SKIPPED (bytes differ)",
                                           "SKIPPED (another patch of its group cannot be applied)"};
         if (d[i] == TF_DO_APPLY && VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
@@ -551,7 +552,9 @@ static void apply_patches(const char *exe_path, const char *ini_path)
             VirtualProtect(at, p->len, old, &old);
             FlushInstructionCache(GetCurrentProcess(), at, p->len);
         }
-        logf_("patch %s: %s\r\n", p->name, d[i] == TF_DO_APPLY && p->hook ? "hooked" : why[d[i]]);
+        snprintf(off_msg, sizeof off_msg, "off (%s=0 or missing in toca_fix.ini)", p->ini_key);
+        logf_("patch %s: %s\r\n", p->name,
+              d[i] == TF_DO_APPLY && p->hook ? "hooked" : d[i] == TF_DO_OFF ? off_msg : why[d[i]]);
     }
 }
 
@@ -577,10 +580,40 @@ DirectInputCreateA(HINSTANCE hinst, DWORD version, LPVOID *out, LPVOID outer)
     return real(hinst, version, out, outer);
 }
 
+/* ---- fatal-exception log -------------------------------------------------- */
+/* If the game dies with an unhandled exception, write where (module + offset), the registers and whether the
+ * address is inside our hook stubs, so a crash can be told apart from the game simply exiting. */
+static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
+{
+    const CONTEXT *c = ep->ContextRecord;
+    uint32_t eip = (uint32_t)c->Eip;
+    HMODULE m = NULL;
+    char name[MAX_PATH] = "?";
+    uint32_t base = 0;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)(uintptr_t)eip, &m) && m) {
+        const char *sl;
+        GetModuleFileNameA(m, name, MAX_PATH);
+        sl = strrchr(name, '\\');
+        if (sl) memmove(name, sl + 1, strlen(sl));
+        base = (uint32_t)(uintptr_t)m;
+    }
+    logf_("CRASH code=0x%08lx at 0x%08x (%s+0x%x)%s\r\n", ep->ExceptionRecord->ExceptionCode, eip, name,
+          eip - base, (g_stub_page && eip >= (uint32_t)(uintptr_t)g_stub_page &&
+                       eip < (uint32_t)(uintptr_t)g_stub_page + STUB_PAGE_SIZE) ? "  [inside a hook stub]" : "");
+    if (ep->ExceptionRecord->NumberParameters >= 2 &&
+        (ep->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION))
+        logf_("  access violation: %s address 0x%08lx\r\n",
+              ep->ExceptionRecord->ExceptionInformation[0] ? "write" : "read",
+              (unsigned long)ep->ExceptionRecord->ExceptionInformation[1]);
+    logf_("  eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx ebp=%08lx esp=%08lx\r\n",
+          c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    return EXCEPTION_CONTINUE_SEARCH;   /* let Windows handle it as before */
+}
+
 /* ---- DLL entry ---------------------------------------------------------- */
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
-    (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         char exe[MAX_PATH], path[MAX_PATH + 32], ini[MAX_PATH + 32], *slash;
         DisableThreadLibraryCalls(inst);
@@ -607,6 +640,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         logf_("toca-fix portio.dll loaded (log=%d discless=%d)\r\n  exe: %s\r\n  imagebase: 0x%08x\r\n  cmdline: %s\r\n",
               g_opt_log, g_opt_discless, exe, g_imgbase, GetCommandLineA());
         AddVectoredExceptionHandler(1, veh);
+        SetUnhandledExceptionFilter(crash_filter);
         apply_patches(exe, ini);
 
         /* The file/drive hooks are only needed for logging or disc-less mode. */
@@ -618,6 +652,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             hook_iat("KERNEL32.dll", "WinExec",       (void *)hk_WinExec,       (void **)&real_WinExec);
         }
     } else if (reason == DLL_PROCESS_DETACH) {
+        logf_("process %s\r\n", reserved ? "exiting" : "unloading the DLL");
         write_summary();
     }
     return TRUE;
