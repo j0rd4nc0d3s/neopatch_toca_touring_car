@@ -99,7 +99,7 @@ void ws_on_scene_vp(TfRegs *r)
     int w = ws_scene_width(*pw, mode ? mode[0] : 0);
     char l[120];
     (void)r;
-    snprintf(l, sizeof l, "scene viewport table: was %dx%d, mode %dx%d -> width %d\r\n", *pw, *ph, mode ? mode[0] : -1, mode ? mode[1] : -1, w);
+    snprintf(l, sizeof l, "scene viewport table: was %dx%d, mode %dx%d -> width %d  (HorPlus=%d)\r\n", *pw, *ph, mode ? mode[0] : -1, mode ? mode[1] : -1, w, tf_opt_horplus());
     tf_log_str(l);
     if (w != *pw) {
         *pw = (short)w;
@@ -107,26 +107,31 @@ void ws_on_scene_vp(TfRegs *r)
     }
 }
 
-/* Log only: every DISTINCT viewport (position, size, game mode, caller) once, so the log shows which draw passes run at
- * which size without filling up with the menu's repeats. */
+/* Log only: the SEQUENCE of viewports. A line is written whenever the size or the caller changes from the previous
+ * call (up to 80 lines), so a pass that alternates every frame shows up as a repeating pattern. The D3D viewport
+ * structure that the game already filled (vp+8: size, x, y, width, height ...) is logged too. */
 void ws_on_viewport(TfRegs *r)
 {
     /* At the function entry: [esp] = return address, [esp+4] = short vp[4] = {x, y, w, h}. */
-    static unsigned long seen[32][3];
-    static int nseen;
+    static unsigned long prev_k0 = ~0ul, prev_k1, prev_ret;
+    static int nlines;
+    static unsigned long calls;
     const short *vp = *(const short *const *)(uintptr_t)(r->esp + 4);
     unsigned long ret = *(const unsigned long *)(uintptr_t)r->esp;
     unsigned long k0, k1;
-    int i;
-    if (!vp || nseen >= 32) return;
+    if (!vp) return;
+    calls++;
     k0 = ((unsigned long)(unsigned short)vp[0] << 16) | (unsigned short)vp[1];
     k1 = ((unsigned long)(unsigned short)vp[2] << 16) | (unsigned short)vp[3];
-    for (i = 0; i < nseen; i++)
-        if (seen[i][0] == k0 && seen[i][1] == k1 && seen[i][2] == ret) return;
-    seen[nseen][0] = k0; seen[nseen][1] = k1; seen[nseen][2] = ret; nseen++;
+    if (k0 == prev_k0 && k1 == prev_k1 && ret == prev_ret) return;
+    prev_k0 = k0; prev_k1 = k1; prev_ret = ret;
+    if (nlines >= 80) return;
+    nlines++;
     {
-        char l[160];
-        snprintf(l, sizeof l, "viewport (%d,%d) %dx%d  game mode width=%d  from 0x%lx\r\n", vp[0], vp[1], vp[2], vp[3], mode_width(), ret);
+        char l[200];
+        const unsigned long *d3d = (const unsigned long *)(const void *)(vp + 4);   /* D3DVIEWPORT2 at vp+8 */
+        snprintf(l, sizeof l, "viewport call %lu: (%d,%d) %dx%d  d3d x=%lu y=%lu w=%lu h=%lu  game mode width=%d  from 0x%lx\r\n",
+                 calls, vp[0], vp[1], vp[2], vp[3], d3d[1], d3d[2], d3d[3], d3d[4], mode_width(), ret);
         tf_log_str(l);
     }
 }
