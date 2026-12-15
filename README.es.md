@@ -23,7 +23,7 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
 
 | Parte | Qué hace |
 |---|---|
-| `dinput.dll` | Una pequeña librería que se coloca junto a `tourcars.exe`. El juego la carga (pide `dinput.dll`) y emula esas instrucciones prohibidas, así que el juego ya no se cierra. Todo lo demás lo pasa al DirectInput real de Windows. |
+| `dinput.dll` | Una pequeña librería que se coloca junto a `tourcars.exe`. El juego la carga (pide `dinput.dll`) y emula esas instrucciones prohibidas, así que el juego ya no se cierra. Todo lo demás lo pasa al DirectInput real de Windows. En una versión reconocida de `tourcars.exe` (comprobada por SHA-256) puede además aplicar pequeños parches en memoria con los bytes comprobados, cada uno activado por una opción de `toca_fix.ini`. |
 | `Install-TocaFix.bat` / `.ps1` | Un instalador guiado. Localiza el juego, copia los ficheros que faltan desde tu CD/ISO, ejecuta el parche 1.1a que aportas tú, instala `dinput.dll` y `toca_fix.ini`, y crea un acceso directo con el icono del juego. |
 | `toca_fix.ini` | Dos ajustes opcionales junto al juego (mira [Opciones](#opciones-toca_fixini)). Ambos están **desactivados por defecto**. |
 | `selftest\portio_test.exe` | Un autotest que comprueba en tu PC que la emulación funciona. No necesita el juego. |
@@ -79,10 +79,10 @@ Las dos opciones valen `0` (desactivadas) si el fichero no existe o la opción n
 Un ajuste opcional para PCs sin lector de CD, o para quien no quiere insertar el disco cada vez. Está **desactivado por defecto** y lo activas tú (el instalador lo pregunta, con *No* por defecto, o editas `toca_fix.ini`).
 
 - Con `DisclessMode=1` el juego lee `DATA`, `Video`, `fe` y las voces de **su propia carpeta**, así que la instalación debe estar completa: el instalador las copia antes desde tu propio CD/ISO. No instala nada que el juego no tenga ya de tu propia copia.
-- **No hay ninguna protección anticopia que quitar.** El juego solo comprueba que la letra de unidad que recibe sea de *tipo* CD-ROM (no busca un disco especial). Con esta opción el acceso directo pasa `"." "." 0` y `dinput.dll` responde "CD-ROM" para esa unidad ficticia `.:\`. Las unidades reales no se tocan.
+- **No hay ninguna protección anticopia que quitar.** El juego decide "hay CD" solo con dos cosas: sus dos primeras rutas de la línea de comandos (carpeta del juego y CD) deben ser distintas, y la ruta del CD debe ser de *tipo* CD-ROM (no busca un disco especial). Con esta opción el acceso directo pasa `"." "." 0`, `dinput.dll` responde "CD-ROM" para esa unidad ficticia `.:\`, y un parche en memoria de 5 bytes comprobado (`nocd-argcmp`) evita que el juego tome las dos rutas iguales como "sin CD". El parche solo se aplica al `tourcars.exe` 1.1a exacto para el que se escribió (se reconoce por su SHA-256); cualquier otra versión no se toca. Las unidades reales no se tocan.
 - **Este proyecto solo ofrece la opción; cada usuario es responsable de cómo la usa.** Debes poseer tu copia original del juego. No la uses con una copia que no sea tuya.
 - Sin la opción (`DisclessMode=0`) el acceso directo pasa la letra de la unidad de CD (por ejemplo `"." "G:" 0`) y el disco original debe estar en esa unidad.
-- **Aún no verificado con el juego real**: solo lo cubre el autotest automático (mira [Estado](#estado-y-limitaciones)).
+- **Verificado con el juego real (2026-12-15):** con el exe 1.1a y sin disco en el PC, el juego arranca y están disponibles todos los modos (`toca_portio.log` muestra `patch nocd-argcmp: applied`).
 
 ## Jugar con mejores gráficos (dgVoodoo, opcional)
 
@@ -93,6 +93,7 @@ Es un paso manual que el instalador no hace. Descarga dgVoodoo2 de su propia pá
 Verificado:
 
 - El autotest `portio_test.exe` pasa (lecturas/escrituras de paleta, `rep outsb/insb`, `OUT` de 16 bits, sondeo del retrazado y las opciones), en ambos modos: con un `toca_fix.ini` (`Log=1`, `DisclessMode=1`) y con `--plain` (sin `.ini`). Se ejecuta en la CI con cada cambio. Sin la DLL, el mismo programa muere con `0xC0000096`.
+- **Con el juego real (2026-12-15), `DisclessMode=1`, sin disco:** el juego arranca y están todos los modos disponibles (exe 1.1a, Windows 11).
 - **Con el juego real (2026-12-15):** `tourcars.exe` (parcheado 1.1a) + este `dinput.dll` + dgVoodoo2 funciona en Windows 11 con imagen y sonido correctos, lanzado como `Tourcars.exe "." "G:" 0` con el CD original en la unidad `G:`.
 - El instalador se probó en una carpeta limpia que solo tenía el `tourcars.exe` v1.0, con el CD original en inglés como origen: 781 ficheros copiados, idénticos a los del CD; una segunda ejecución no copia nada; reemplazar `toca_fix.ini` o el acceso directo crea copias `.bak`; el dry run no cambia nada; si falta `tourcars.exe`, se cancela.
 
@@ -100,7 +101,6 @@ Verificado:
 
 - El **paso del parche** de principio a fin (necesita la ventana gráfica del propio parche).
 - **Arrancar el juego desde una instalación limpia** hecha con este instalador.
-- **`DisclessMode=1` con el juego real** (solo lo cubre el autotest).
 
 Limitaciones conocidas:
 

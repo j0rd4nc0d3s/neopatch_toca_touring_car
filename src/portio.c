@@ -31,6 +31,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "patchtab.h"
+#include "sha256.h"
 
 #define LOG_NAME      "toca_portio.log"
 #define SUMMARY_NAME  "toca_portio_summary.log"
@@ -411,6 +413,73 @@ static void hook_iat(const char *dll, const char *func, void *hook, void **orig)
     }
 }
 
+/* ---- in-memory patches (see patchtab.h / patches_1_1a.c) ---------------- */
+/* Hash the exe, find its build in the table and apply every patch whose toca_fix.ini key is on and whose
+ * expected bytes are really there. Unknown build, unreadable exe or differing bytes: nothing is touched. */
+static void apply_patches(const char *exe_path, const char *ini_path)
+{
+    HANDLE f;
+    DWORD size, got = 0;
+    uint8_t *buf, digest[32];
+    char hex[65];
+    const TfBuild *b;
+    size_t i, j;
+    int any = 0;
+
+    /* Do not read and hash a 790 KB exe under the loader lock if no patch is switched on. */
+    for (i = 0; i < tf_nbuilds && !any; i++)
+        for (j = 0; j < tf_builds[i].npatches; j++)
+            if (GetPrivateProfileIntA("toca-fix", tf_builds[i].patches[j].ini_key, 0, ini_path) != 0) { any = 1; break; }
+    if (!any) {
+        logf_("patches: none switched on in toca_fix.ini, exe not read\r\n");
+        return;
+    }
+
+    f = CreateFileA(exe_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) {
+        logf_("patches: cannot open exe (error %lu), nothing patched\r\n", GetLastError());
+        return;
+    }
+    size = GetFileSize(f, NULL);
+    buf = (size != INVALID_FILE_SIZE && size) ? (uint8_t *)HeapAlloc(GetProcessHeap(), 0, size) : NULL;
+    if (!buf || !ReadFile(f, buf, size, &got, NULL) || got != size) {
+        logf_("patches: cannot read exe (size=%lu read=%lu error=%lu), nothing patched\r\n", size, got, GetLastError());
+        if (buf) HeapFree(GetProcessHeap(), 0, buf);
+        CloseHandle(f);
+        return;
+    }
+    CloseHandle(f);
+    tf_sha256(buf, size, digest);
+    HeapFree(GetProcessHeap(), 0, buf);
+    tf_hex(digest, hex);
+
+    b = tf_find_build(hex);
+    if (!b) {
+        logf_("patches: unknown build sha256=%s size=%lu, nothing patched\r\n", hex, size);
+        return;
+    }
+    logf_("patches: %s\r\n", b->label);
+    for (i = 0; i < b->npatches; i++) {
+        const TfPatch *p = &b->patches[i];
+        int enabled = GetPrivateProfileIntA("toca-fix", p->ini_key, 0, ini_path) != 0;
+        void *at = (void *)(uintptr_t)p->va;
+        DWORD old;
+        TfPatchResult r = TF_PATCH_DISABLED;
+        if (enabled) {
+            if (!VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
+                logf_("patch %s: SKIPPED (VirtualProtect error %lu)\r\n", p->name, GetLastError());
+                continue;
+            }
+            r = tf_patch_apply(p, 1, (uint8_t *)at);
+            VirtualProtect(at, p->len, old, &old);
+            FlushInstructionCache(GetCurrentProcess(), at, p->len);
+        }
+        logf_("patch %s: %s\r\n", p->name,
+              r == TF_PATCH_APPLIED ? "applied" : r == TF_PATCH_MISMATCH ? "SKIPPED (bytes differ)" : "off");
+    }
+}
+
 /* ---- DirectInputCreateA forwarder -------------------------------------- */
 typedef HRESULT (WINAPI *PFN_DICREATEA)(HINSTANCE, DWORD, LPVOID *, LPVOID);
 
@@ -438,7 +507,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
-        char exe[MAX_PATH], path[MAX_PATH + 32], *slash;
+        char exe[MAX_PATH], path[MAX_PATH + 32], ini[MAX_PATH + 32], *slash;
         DisableThreadLibraryCalls(inst);
         InitializeCriticalSection(&g_cs);
         QueryPerformanceFrequency(&g_qpf);
@@ -448,9 +517,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         strcpy(g_dir, exe);
         slash = strrchr(g_dir, '\\');
         if (slash) *slash = 0;
-        snprintf(path, sizeof path, "%s\\toca_fix.ini", g_dir);
-        g_opt_log      = GetPrivateProfileIntA("toca-fix", "Log", 0, path) != 0;
-        g_opt_discless = GetPrivateProfileIntA("toca-fix", "DisclessMode", 0, path) != 0;
+        snprintf(ini, sizeof ini, "%s\\toca_fix.ini", g_dir);
+        g_opt_log      = GetPrivateProfileIntA("toca-fix", "Log", 0, ini) != 0;
+        g_opt_discless = GetPrivateProfileIntA("toca-fix", "DisclessMode", 0, ini) != 0;
 
         if (g_opt_log) {
             snprintf(path, sizeof path, "%s\\" LOG_NAME, g_dir);
@@ -463,6 +532,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         logf_("toca-fix portio.dll loaded (log=%d discless=%d)\r\n  exe: %s\r\n  imagebase: 0x%08x\r\n  cmdline: %s\r\n",
               g_opt_log, g_opt_discless, exe, g_imgbase, GetCommandLineA());
         AddVectoredExceptionHandler(1, veh);
+        apply_patches(exe, ini);
 
         /* The file/drive hooks are only needed for logging or disc-less mode. */
         if (g_opt_log || g_opt_discless) {
