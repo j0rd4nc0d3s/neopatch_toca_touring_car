@@ -1,0 +1,97 @@
+/*
+ * widescreen.c - the 16:9 option for the 1.1a exe. Addresses: docs/re-notes-1.1a.md.
+ *
+ * The game's "High" preset runs at 854x480 (byte patches in patches_1_1a.c). Then:
+ *  - Hor+: the camera matrix has no aspect input, so on an 854-wide viewport the picture would be stretched.
+ *    Column 0 (clip-space x) of the camera matrix copy 0x4b98e0 is multiplied by k = (4/3)/(16/9) = 0.75,
+ *    only while the current viewport is full width (854): mirrors and other small views keep their look.
+ *  - HUD: the layout 0x41ad80 places most elements proportionally (x = width * c / 640) and the rev-counter from
+ *    a table of 640-wide positions. After it runs, known screen rects {x, y, w, h} get their 640 x back and are
+ *    anchored: left third +0, middle +107, right +214.
+ */
+#include "widescreen.h"
+
+#define CAM_MATRIX   0x4b98e0u   /* 4x4 float camera clip matrix (row vectors), column 0 = clip x */
+#define MODE_PTR     0x4b9ad0u   /* -> current display mode, first dword = width */
+#define WS_K         0.75f
+
+void ws_scale_column0(float m[16], float k)
+{
+    int r;
+    for (r = 0; r < 4; r++) m[r * 4] *= k;
+}
+
+int ws_unscale_x(int x_wide)
+{
+    long v = (long)x_wide * WS_BASE_W;
+    return (int)(v >= 0 ? (v + WS_WIDTH / 2) / WS_WIDTH : -((-v + WS_WIDTH / 2) / WS_WIDTH));
+}
+
+int ws_anchor_x(int x640, int w)
+{
+    int c = 3 * (x640 + w / 2);          /* compare in thirds without rounding */
+    if (c < WS_BASE_W) return x640;
+    if (c < 2 * WS_BASE_W) return x640 + (WS_WIDTH - WS_BASE_W) / 2;
+    return x640 + (WS_WIDTH - WS_BASE_W);
+}
+
+#if defined(_WIN32)
+/* ---- game-side hooks (32-bit Windows only: they read and write the game's own memory) ---- */
+static int g_full;      /* current viewport is full width */
+static int g_cam_wide;  /* the copy at CAM_MATRIX is currently scaled */
+
+static int mode_width(void)
+{
+    const int *mode = *(int *const *)(uintptr_t)MODE_PTR;
+    return mode ? mode[0] : 0;
+}
+
+void ws_on_camera(TfRegs *r)
+{
+    (void)r;
+    g_cam_wide = 0;
+    if (g_full) {
+        ws_scale_column0((float *)(uintptr_t)CAM_MATRIX, WS_K);
+        g_cam_wide = 1;
+    }
+}
+
+void ws_on_viewport(TfRegs *r)
+{
+    /* At the function entry: [esp] = return address, [esp+4] = short vp[4] = {x, y, w, h}. */
+    const short *vp = *(const short *const *)(uintptr_t)(r->esp + 4);
+    g_full = vp && vp[2] == WS_WIDTH;
+    /* At race load the projection can be copied before the viewport is set and not again: fix the copy in place. */
+    if (g_full != g_cam_wide) {
+        ws_scale_column0((float *)(uintptr_t)CAM_MATRIX, g_full ? WS_K : 1.0f / WS_K);
+        g_cam_wide = g_full;
+    }
+}
+
+/* Screen rects laid out proportionally to the width (the single-player HUD). */
+static const uint32_t prop_rects[] = {
+    0x4c2ff0, 0x4c3020, 0x4c3040, 0x4c30b8, 0x4c30e8, 0x4c3100,
+    0x4c31e8, 0x4c3298, 0x4c33c0, 0x4c33e8, 0x4c3410,
+};
+
+void ws_on_hud_layout(TfRegs *r)
+{
+    size_t i;
+    (void)r;
+    if (mode_width() != WS_WIDTH) return;
+    for (i = 0; i < sizeof prop_rects / sizeof prop_rects[0]; i++) {
+        short *rc = (short *)(uintptr_t)prop_rects[i];
+        rc[0] = (short)ws_anchor_x(ws_unscale_x(rc[0]), rc[2]);
+    }
+    /* Rev-counter: 12 table entries copied twice each to 0x4c3120 + 16*i (+0, +8), already in 640 units. */
+    for (i = 0; i < 24; i++) {
+        short *rc = (short *)(uintptr_t)(0x4c3120u + 8u * (uint32_t)i);
+        rc[0] = (short)ws_anchor_x(rc[0], rc[2]);
+    }
+}
+#else
+/* Host build (unit tests): the hooks are never called. */
+void ws_on_camera(TfRegs *r) { (void)r; }
+void ws_on_viewport(TfRegs *r) { (void)r; }
+void ws_on_hud_layout(TfRegs *r) { (void)r; }
+#endif

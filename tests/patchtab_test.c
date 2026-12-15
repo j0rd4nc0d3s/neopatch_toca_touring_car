@@ -8,6 +8,7 @@
 #include <string.h>
 #include "../src/sha256.h"
 #include "../src/patchtab.h"
+#include "../src/widescreen.h"
 
 static int g_fail;
 #define CHECK(cond, msg) do { if (cond) printf("  PASS  %s\n", msg); \
@@ -71,8 +72,7 @@ int main(void)
         static const char H[] = "8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba";
         const TfBuild *b = tf_find_build(H);
         size_t bi, pi, pj, k;
-        CHECK(b != NULL && b->npatches == 1 && strcmp(b->patches[0].name, "nocd-argcmp") == 0,
-              "1.1a hash found, one patch named nocd-argcmp");
+        CHECK(b != NULL && strcmp(b->patches[0].name, "nocd-argcmp") == 0, "1.1a hash found, first patch nocd-argcmp");
         for (bi = 0; bi < tf_nbuilds; bi++) {
             const TfBuild *x = &tf_builds[bi];
             int hexok = strlen(x->sha256_hex) == 64;
@@ -84,7 +84,8 @@ int main(void)
             for (pi = 0; pi < x->npatches; pi++) {
                 const TfPatch *p = &x->patches[pi];
                 CHECK(p->len >= 1 && p->len <= 16, "patch length 1..16");
-                CHECK(memcmp(p->expect, p->repl, p->len) != 0, "patch changes something");
+                CHECK(p->hook ? (p->repl == NULL && p->len >= 5) : (p->repl && memcmp(p->expect, p->repl, p->len) != 0),
+                      "byte patch changes something / hook displaces >= 5 bytes");
                 CHECK(p->va >= 0x401000 && p->va + p->len <= 0x4abdbc, "patch lies inside .text of 1.1a");
                 for (pj = pi + 1; pj < x->npatches; pj++) {
                     const TfPatch *q = &x->patches[pj];
@@ -138,6 +139,48 @@ int main(void)
         CHECK(tf_group_ok(&b, "g", fake_read) == 0, "group fails when one patch differs");
         g_mem_bad = 0x300;
         CHECK(tf_group_ok(&b, "g", fake_read) == 1, "a standalone patch does not affect the group");
+    }
+
+    printf("[6] widescreen\n");
+    {
+        static const char H[] = "8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba";
+        static const struct { const char *name; uint32_t va; int hook; } want[] = {
+            {"ws-mode-filter-max", 0x49f6a7, 0}, {"ws-mode-filter-slot", 0x49f6f0, 0}, {"ws-preset-high", 0x46a0b9, 0},
+            {"ws-layout-1", 0x41aebb, 0}, {"ws-layout-2", 0x41b00e, 0}, {"ws-layout-3", 0x41dc1f, 0},
+            {"ws-camera", 0x47a7e5, 1}, {"ws-viewport", 0x48fa83, 1},
+            {"ws-hud-exit-1", 0x41ddd8, 1}, {"ws-hud-exit-2", 0x41ddfe, 1},
+        };
+        const TfBuild *b = tf_find_build(H);
+        size_t w, i;
+        float m[16];
+        for (w = 0; b && w < sizeof want / sizeof want[0]; w++) {
+            const TfPatch *f = NULL;
+            char msg[128];
+            for (i = 0; i < b->npatches; i++) if (strcmp(b->patches[i].name, want[w].name) == 0) f = &b->patches[i];
+            snprintf(msg, sizeof msg, "%s at 0x%06x, group widescreen, key Widescreen, %s", want[w].name,
+                     (unsigned)want[w].va, want[w].hook ? "hook" : "byte patch");
+            CHECK(f && f->va == want[w].va && f->group && strcmp(f->group, "widescreen") == 0 &&
+                  strcmp(f->ini_key, "Widescreen") == 0 && (f->hook != NULL) == want[w].hook, msg);
+            if (f && !want[w].hook) {
+                CHECK(f->len >= 5 && memcmp(f->expect + f->len - 4, "\x80\x02\x00\x00", 4) == 0 &&
+                      memcmp(f->repl + f->len - 4, "\x56\x03\x00\x00", 4) == 0 &&
+                      memcmp(f->expect, f->repl, f->len - 4) == 0, "  640 -> 854 in the immediate, opcode kept");
+            }
+        }
+        memset(m, 0, sizeof m);
+        for (i = 0; i < 4; i++) m[i * 5] = 1.0f;
+        ws_scale_column0(m, 0.75f);
+        CHECK(m[0] == 0.75f && m[4] == 0.0f && m[5] == 1.0f && m[10] == 1.0f && m[15] == 1.0f,
+              "ws_scale_column0 scales only elements 0, 4, 8, 12");
+        m[4] = 2.0f; m[12] = 4.0f; ws_scale_column0(m, 0.5f);
+        CHECK(m[4] == 1.0f && m[12] == 2.0f && m[1] == 0.0f, "ws_scale_column0 on non-zero column entries");
+        CHECK(ws_unscale_x(854) == 640 && ws_unscale_x(0) == 0 && ws_unscale_x(603) == 452 && ws_unscale_x(-8) == -6,
+              "ws_unscale_x inverts the proportional layout (rounded)");
+        CHECK(ws_anchor_x(10, 40) == 10, "left third stays");
+        CHECK(ws_anchor_x(300, 40) == 407, "middle third +107");
+        CHECK(ws_anchor_x(453, 60) == 667, "right third +214");
+        CHECK(ws_anchor_x(193, 40) == 193 && ws_anchor_x(194, 40) == 301,
+              "edge: centre 213 is still left (640/3 = 213.3), 214 is middle");
     }
 
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");
