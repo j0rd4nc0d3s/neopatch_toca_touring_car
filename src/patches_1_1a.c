@@ -14,7 +14,7 @@ static const uint8_t nocd_expect[5] = {0xf7, 0xd8, 0x1b, 0xc0, 0x40};
 static const uint8_t nocd_repl[5]   = {0x31, 0xc0, 0x90, 0x90, 0x90};
 
 static const TfPatch patches_1_1a[] = {
-    {"nocd-argcmp", "DisclessMode", 0x468812, 5, nocd_expect, nocd_repl},
+    {"nocd-argcmp", "DisclessMode", 0x468812, 5, nocd_expect, nocd_repl, NULL, NULL},
 };
 
 const TfBuild tf_builds[] = {

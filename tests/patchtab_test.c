@@ -20,6 +20,15 @@ static void hex_of(const void *data, size_t n, char out[65])
     tf_hex(d, out);
 }
 
+static uint32_t g_mem_bad;
+/* Fake memory for tf_group_ok: returns each patch's expected bytes, except at g_mem_bad. */
+static const uint8_t *fake_read(uint32_t va)
+{
+    static const uint8_t m100[2] = {1, 2}, m200[2] = {5, 6}, m300[2] = {1, 2}, bad[2] = {0xff, 0xff};
+    if (va == g_mem_bad) return bad;
+    return va == 0x100 ? m100 : va == 0x200 ? m200 : m300;
+}
+
 int main(void)
 {
     char h[65];
@@ -40,7 +49,7 @@ int main(void)
     {
         static const uint8_t expect[5] = {0xf7, 0xd8, 0x1b, 0xc0, 0x40};
         static const uint8_t repl[5]   = {0x31, 0xc0, 0x90, 0x90, 0x90};
-        TfPatch p = {"t", "K", 0x1000, 5, expect, repl};
+        TfPatch p = {"t", "K", 0x1000, 5, expect, repl, NULL, NULL};
         uint8_t a[5], b[5], c[5];
         memcpy(a, expect, 5); memcpy(b, expect, 5); memcpy(c, expect, 5);
         c[4] ^= 0xff;
@@ -93,6 +102,42 @@ int main(void)
             CHECK(b->patches[0].va == 0x468812 && strcmp(b->patches[0].ini_key, "DisclessMode") == 0,
                   "nocd-argcmp at 0x468812, switched by DisclessMode");
         }
+    }
+
+    printf("[5] hooks and groups\n");
+    {
+        uint8_t j[5], st[64];
+        const uint8_t disp[5] = {0xbe, 0xb0, 0x25, 0x56, 0x00};
+        uint32_t rel;
+        size_t n;
+        tf_encode_jmp(j, 0x47a7e5, 0x10000000);
+        rel = (uint32_t)(0x10000000u - 0x47a7eau);
+        CHECK(j[0] == 0xe9 && memcmp(j + 1, &rel, 4) == 0, "tf_encode_jmp: e9 + rel32 from the next instruction");
+        n = tf_build_stub(st, 0x20000000, 0x47a7e5, disp, 5, 0x30000000);
+        CHECK(n == 3 + 5 + 3 + 2 + 5 + 5, "stub length: pushad pushfd push esp, call, add esp, popfd popad, displaced, jmp");
+        CHECK(st[0] == 0x60 && st[1] == 0x9c && st[2] == 0x54 && st[3] == 0xe8, "stub starts pushad; pushfd; push esp; call");
+        rel = (uint32_t)(0x30000000u - (0x20000000u + 8));
+        CHECK(memcmp(st + 4, &rel, 4) == 0, "stub call targets the C hook");
+        CHECK(st[8] == 0x83 && st[9] == 0xc4 && st[10] == 0x04 && st[11] == 0x9d && st[12] == 0x61,
+              "stub then add esp,4; popfd; popad");
+        CHECK(memcmp(st + 13, disp, 5) == 0, "stub runs the displaced bytes");
+        rel = (uint32_t)((0x47a7e5u + 5) - (0x20000000u + 23));
+        CHECK(st[18] == 0xe9 && memcmp(st + 19, &rel, 4) == 0, "stub jumps back after the patch site");
+    }
+    {
+        static const uint8_t e1[2] = {1, 2}, r1[2] = {3, 4}, e2[2] = {5, 6}, r2[2] = {7, 8};
+        static const TfPatch ps[3] = {
+            {"a", "K", 0x100, 2, e1, r1, "g", NULL},
+            {"b", "K", 0x200, 2, e2, r2, "g", NULL},
+            {"c", "K", 0x300, 2, e1, r1, NULL, NULL},
+        };
+        static const TfBuild b = {"x", "x", ps, 3};
+        g_mem_bad = 0;
+        CHECK(tf_group_ok(&b, "g", fake_read) == 1, "group ok when every patch matches");
+        g_mem_bad = 0x200;
+        CHECK(tf_group_ok(&b, "g", fake_read) == 0, "group fails when one patch differs");
+        g_mem_bad = 0x300;
+        CHECK(tf_group_ok(&b, "g", fake_read) == 1, "a standalone patch does not affect the group");
     }
 
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");

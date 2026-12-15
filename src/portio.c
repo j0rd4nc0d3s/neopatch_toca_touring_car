@@ -414,6 +414,35 @@ static void hook_iat(const char *dll, const char *func, void *hook, void **orig)
 }
 
 /* ---- in-memory patches (see patchtab.h / patches_1_1a.c) ---------------- */
+static const uint8_t *mem_at(uint32_t va) { return (const uint8_t *)(uintptr_t)va; }
+
+/* Hook stubs live in one page that is never writable and executable at the same time:
+ * it is filled while PAGE_READWRITE (before the game runs) and then switched to PAGE_EXECUTE_READ. */
+static uint8_t *g_stub_page;
+static size_t   g_stub_used;
+#define STUB_PAGE_SIZE 4096
+
+static uint8_t *stub_alloc(size_t n)
+{
+    uint8_t *r;
+    if (!g_stub_page) {
+        g_stub_page = (uint8_t *)VirtualAlloc(NULL, STUB_PAGE_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!g_stub_page) return NULL;
+    }
+    if (g_stub_used + n > STUB_PAGE_SIZE) return NULL;
+    r = g_stub_page + g_stub_used;
+    g_stub_used += (n + 15) & ~(size_t)15;
+    return r;
+}
+
+static void stub_seal(void)
+{
+    DWORD old;
+    if (!g_stub_page) return;
+    VirtualProtect(g_stub_page, STUB_PAGE_SIZE, PAGE_EXECUTE_READ, &old);
+    FlushInstructionCache(GetCurrentProcess(), g_stub_page, STUB_PAGE_SIZE);
+}
+
 /* Hash the exe, find its build in the table and apply every patch whose toca_fix.ini key is on and whose
  * expected bytes are really there. Unknown build, unreadable exe or differing bytes: nothing is touched. */
 static void apply_patches(const char *exe_path, const char *ini_path)
@@ -465,19 +494,37 @@ static void apply_patches(const char *exe_path, const char *ini_path)
         int enabled = GetPrivateProfileIntA("toca-fix", p->ini_key, 0, ini_path) != 0;
         void *at = (void *)(uintptr_t)p->va;
         DWORD old;
-        TfPatchResult r = TF_PATCH_DISABLED;
-        if (enabled) {
-            if (!VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
-                logf_("patch %s: SKIPPED (VirtualProtect error %lu)\r\n", p->name, GetLastError());
-                continue;
+        const char *what;
+        if (!enabled) {
+            what = "off";
+        } else if (p->group && !tf_group_ok(b, p->group, mem_at)) {
+            what = "SKIPPED (another patch of its group has different bytes)";
+        } else if (memcmp(at, p->expect, p->len) != 0) {
+            what = "SKIPPED (bytes differ)";
+        } else if (!VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
+            what = "SKIPPED (VirtualProtect failed)";
+        } else {
+            if (p->hook) {
+                uint8_t *stub = stub_alloc(p->len + 18);
+                if (stub) {
+                    tf_build_stub(stub, (uint32_t)(uintptr_t)stub, p->va, p->expect, p->len,
+                                  (uint32_t)(uintptr_t)p->hook);
+                    tf_encode_jmp((uint8_t *)at, p->va, (uint32_t)(uintptr_t)stub);
+                    memset((uint8_t *)at + 5, 0x90, p->len - 5);
+                    what = "hooked";
+                } else {
+                    what = "SKIPPED (no stub memory)";
+                }
+            } else {
+                tf_patch_apply(p, 1, (uint8_t *)at);
+                what = "applied";
             }
-            r = tf_patch_apply(p, 1, (uint8_t *)at);
             VirtualProtect(at, p->len, old, &old);
             FlushInstructionCache(GetCurrentProcess(), at, p->len);
         }
-        logf_("patch %s: %s\r\n", p->name,
-              r == TF_PATCH_APPLIED ? "applied" : r == TF_PATCH_MISMATCH ? "SKIPPED (bytes differ)" : "off");
+        logf_("patch %s: %s\r\n", p->name, what);
     }
+    stub_seal();
 }
 
 /* ---- DirectInputCreateA forwarder -------------------------------------- */
