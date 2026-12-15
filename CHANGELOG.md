@@ -14,6 +14,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - A table of in-memory patches in `dinput.dll`, keyed by the SHA-256 of `tourcars.exe`. A patch is applied only on a recognised build, only if its option is on, and only if the bytes at its address are exactly the expected ones; otherwise it is skipped and the reason is written to `toca_portio.log` (with `Log=1`).
 - Host unit tests for that table (`scripts/test-host.sh`), run in CI.
+- `Widescreen=1` (off by default, 1.1a exe only): the "High" resolution becomes 854x480 (16:9), the 3D view is Hor+ and the race HUD is anchored to the sides of the 16:9 screen. All its patches are applied together or none. Not yet tested with the real game.
+- The patch table can now also hook game code: whole instructions move into a small stub that calls C code. Stubs are written while their memory is read-write and then made read-execute (never both).
+- `scripts/verify-patches.py`, a local check of every patch against your own `tourcars.exe`.
 
 #### Fixed
 
@@ -25,6 +28,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Una tabla de parches en memoria en `dinput.dll`, indexada por el SHA-256 de `tourcars.exe`. Un parche se aplica solo en una versión reconocida, solo si su opción está activada y solo si los bytes de su dirección son exactamente los esperados; si no, se omite y el motivo se escribe en `toca_portio.log` (con `Log=1`).
 - Tests unitarios en el host para esa tabla (`scripts/test-host.sh`), ejecutados en la CI.
+- `Widescreen=1` (desactivado por defecto, solo exe 1.1a): la resolución "Alta" pasa a 854x480 (16:9), la vista 3D es Hor+ y el HUD de carrera se ancla a los lados de la pantalla 16:9. Sus parches se aplican todos juntos o ninguno. Aún sin probar con el juego real.
+- La tabla de parches ahora también puede enganchar código del juego: instrucciones completas pasan a un pequeño stub que llama a código C. Los stubs se escriben mientras su memoria es de lectura-escritura y después pasa a lectura-ejecución (nunca ambas).
+- `scripts/verify-patches.py`, una comprobación local de cada parche contra tu propio `tourcars.exe`.
 
 #### Corregido
 
