@@ -1,0 +1,92 @@
+# tourcars.exe 1.1a: reverse-engineering notes
+
+Target: TOCA Touring Car Championship, `tourcars.exe` 1.1a, 790,016 bytes,
+SHA-256 `8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba`.
+Image base 0x400000, no relocations. v1.0 (788,480 bytes, SHA-256 `785014f1...d722bd`) addresses are given in brackets.
+
+Addresses were found by matching 14-40 instruction windows (absolute addresses normalised) between the v1.0 and
+1.1a disassemblies (`objdump -d -M intel`), then checked by hand. Check any address against the real exe with
+`python3 -I scripts/verify-patches.py <tourcars.exe> --dump <VA> <N>`.
+
+Public references used only as maps (no code taken): the tocafix project's `docs/re-notes.md` (v1.0) and the
+AuToMaNiAk005 widescreen fix (v1.0, diffed against the original exe).
+
+## Command line and CD check
+- CD check 0x4687d2 [0x468171]: returns 1 iff `strcmp(argv0, argv1) != 0` and `GetDriveTypeA("<argv1[0]>:\") == 5`.
+  Both are evaluated; the equal-paths flag is built at 0x468812 (`neg; sbb; inc`). Patch `nocd-argcmp`.
+- The CD path is copied into a short stack buffer when speech paths are built: keep it short.
+
+## Display modes
+- Current mode pointer `[0x4b9ad0]` -> { +0 width, +4 height, +8 bpp, ... }.
+- EnumDisplayModes callback 0x49f67d [0x49e93d]: rejects width outside 320..640 (`cmp [ebp-4],0x280` at 0x49f6a7)
+  and keeps only 320x240, 512x384, 640x480 (640 slot at 0x49f6f0). Patched: the `jne` at 0x49f6f7 becomes two nops, so any width in range with height 480 is kept (640x480 for the menus AND 854x480). The 8-bit list (menus) takes index 2 = third entry (0x468348), the 16-bit list is searched by width (High preset).
+- Graphics preset -> mode: 0x46a093 / 0x46a0a6 / 0x46a0b9 (Low 320x240, Medium 512x384, High 640x480). The lookup loop (bound at 0x46a0e3) only scanned the first 3 list entries; a failed lookup returns -1 and 0x481940 then clamps to the LAST entry.
+
+## 3D camera and projection
+- Camera matrix copy 0x47a7d0 [0x47a3d0](float m[16]): `rep movs` into 0x4b98e0 [0x4b9640], then builds the
+  combined matrix 0x5625b0 [0x5622a8] from the view 0x562570. Callers 0x48f0ac, 0x48f2ef, 0x48f5fb.
+  0x47ab10 has the same shape but other globals (called from 0x49a6b7): not the camera.
+- Clip-space x = column 0 (m[0], m[4], m[8], m[12]); clip test |x| <= w. Hor+ = scale column 0 by (4/3)/aspect.
+- Screen projection 0x48fa83 [0x48f4e3](short vp[4] = x, y, w, h): halfW 0x5bacb8, halfH 0x5bacbc,
+  xoff 0x5b6864, yoff 0x5b6868. Single caller 0x487225.
+- Race projection setup with fog/far clip 0x48f609 [0x48f069] (draw distance, later iteration).
+- The AuToMaNiAk005 fix instead edits the FOV of one camera (0x460b87 [0x460aa7]; seven identical blocks exist,
+  it is the 4th) and adds 0x2aaaab to raw float bits at 0x480609 [0x480209]. Not used here.
+
+## Race HUD layout
+- Layout function 0x41ad80, `ret 8`, exits 0x41dddf and 0x41de05; single caller 0x44fb00 (race set-up).
+  Hook points before the exits: 0x41ddd8 and 0x41ddfe (`pop edi; pop esi; pop ebp; pop ebx; add esp,0x10`).
+- Branches on the mode width 320 / 512 / 640 at 0x41aea9.., 0x41b000.., 0x41dc0d.. (640 checks at 0x41aebb,
+  0x41b00e, 0x41dc1f).
+- HUD elements are arrays (one entry per view, stride 8) of `{short x, y, w, h}`. 0x41a4d0 nudges +0 (x) and +2 (y)
+  only, so +4/+6 are sizes.
+- Most x values are proportional to the width: `x = width * c / 640` (magic 0x66666667, `sar 8`); y uses
+  0x88888889 with the height.
+- Rev-counter: in the 640 branch, 12 entries of the table 0x4adb88 (8 bytes each, first word = x in 640 units)
+  are copied twice each to 0x4c3120 + 16*i (+0 and +8), i.e. 24 rects 0x4c3120..0x4c31d8.
+- Rects known to be single-player screen positions (the 11 the reference fix moves): 0x4c2ff0, 0x4c3020, 0x4c3040,
+  0x4c30b8, 0x4c30e8, 0x4c3100, 0x4c31e8, 0x4c3298, 0x4c33c0, 0x4c33e8, 0x4c3410.
+- Other rect-shaped stores of the layout (not moved yet; some may be sprite-sheet rects): 0x4c2ff8, 0x4c3008,
+  0x4c3028, 0x4c30c0, 0x4c30c8, 0x4c30d0, 0x4c30f0, 0x4c3108, 0x4c3110, 0x4c3118, 0x4c31f0, 0x4c32a0, 0x4c32c0,
+  0x4c3320, 0x4c3330, 0x4c3338, 0x4c3350, 0x4c3358, 0x4c3368, 0x4c3370, 0x4c33c8, 0x4c33f0, 0x4c33f8, 0x4c3400,
+  0x4c3418, 0x4c3420, 0x4c3428, 0x4c3430, 0x4c3438, 0x4c3440, 0x4c3460.
+
+## Widescreen rule used
+After the layout (with the 854 mode): proportional rects get `x640 = sign(x) * ceil(abs(x) * 640 / 854)`, rev-counter rects are
+already in 640 units; then `x = x640 + {0, 107, 214}` by the third of 640 the rect centre (`x640 + w/2`) falls in.
+
+The game truncates the signed division towards zero (e.g. 0x41b41e..0x41b429). Rounding away from zero recovers the original coordinate.
+
+## Menu mode, and what 0x487b0e really is (found with in-game screenshots)
+- 0x487b0e (`ret 0xc`, caller 0x48e90c) is the per-vertex LIGHTING routine: it builds a 3x3 light basis from 0x4b9920..,
+  uses the sine table 0x53d840 and writes the vertex colour bytes at +0x30..+0x33. It is NOT a sprite projector: do not
+  hook it (an earlier attempt scaled its basis by 0.75 for Hor+; removed). The code from 0x487ef9 is a separate
+  near-plane polygon clipper/projector that uses halfW.
+- The menus use the 8-bit mode list, index 2 (0x468348). dgVoodoo's list put 854x480 there, so the callback entry
+  (hook 0x49f67d) hides 854x480 at 8 bpp: the menus run at 640x480 and dgVoodoo centres them.
+- dgVoodoo enumerates every size once per refresh rate (640x480 seven times, 720x480 six...) and offers 720x480,
+  800x600, ... The game keeps the first 20 modes per depth, so the table filled with duplicates before 854x480 and the
+  High preset lookup failed (-> last entry, 720x480). The hook keeps only 320x240, 512x384, 640x480 (8 bpp) plus
+  854x480 (16 bpp), each once.
+- Light flares: the car-lights routine is 0x436c80 (sole caller 0x446e0b). It queues polygons (0x497080 / 0x442210) that
+  are drawn by the Direct3D hardware path (flush 0x497190, DrawPrimitive), which uses the PROJECTION matrix given to
+  IDirect3DDevice2::SetTransform(3). That same matrix is then passed to 0x47a7d0 (the software camera copy). The three
+  setup sites (0x48f0a5, 0x48f2e8, 0x48f5f4; matrices at ebp-0x58, -0x40, -0x80) are hooked just before the `lea; push;
+  push 3`, scaling column 0 once when the mode is 854 wide. This replaces the old hook on the copy (0x47a7e5).
+  Symptom before: flares ~1.33x further from the centre than the tail lights, seen only in non-640 modes.
+
+## Starting gantry (1.1a)
+- Windows traces showed 854 in both the scene table and the Direct3D viewport during racing.
+  Disabling Hor+ left the housing and arm fixed. The surface copy at 0x47146c (return 0x471491)
+  appeared only in 640 mode. The race copy returning to 0x439f6b already targeted 854x480.
+- The 854 trace of the sprite queue at 0x490c10 showed the same two destinations in all three
+  start states (returns 0x41f7fe/0x41f818, 0x41f873/0x41f88d and 0x41f947/0x41f961).
+  The housing at 0x4f2988 was (229,50,256,128) and the arm at 0x4f2980 was (485,50,155,128).
+  The lights were at x=240,289,338 and y=52,113. Both rows derive x from the housing
+  (0x41f82a and 0x41f8fe) plus 11 and increments of 49.
+- Hook 0x4505b9 follows the layout branches and displaces the nine-byte store of the first
+  lamp offset (11). In 854 mode, move the full pair right by 214 before the game queues it.
+  Confirmed on Windows: shifted x values are 443 and 699, with exclusive right edge 854 and lamps at 454,503,552.
+  The compact variant (0x45051d..0x450541, width 184 and a 1x1 arm) is left alone.
+- Removed the temporary queue, copy, stretch and glyph probes. With Log=1 the layout logs the
+  resulting positions. Save toca_portio.log before relaunching with logging enabled (CREATE_ALWAYS).

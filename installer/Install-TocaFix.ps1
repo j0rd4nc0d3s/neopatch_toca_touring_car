@@ -253,7 +253,18 @@ $useDiscless = switch ($Discless) {
     default { Ask-YesNo 'Opcional: jugar SIN el CD (solo si tienes el juego original; el juego usara los ficheros de esta carpeta)?' $false }
 }
 $ini = Join-Path $GameDir 'toca_fix.ini'
-$iniText = "[toca-fix]`r`nLog=0`r`nDisclessMode=$([int]$useDiscless)`r`n"
+$wide = 0
+if (Test-Path -LiteralPath $ini) {
+    $inFix = $false
+    foreach ($line in Get-Content -LiteralPath $ini) {
+        if ($line -match '^\s*\[([^\]]+)\]') { $inFix = $Matches[1] -eq 'toca-fix' }
+        elseif ($inFix -and $line -match '^\s*Widescreen\s*=\s*([01])\s*(?:;.*)?$') {
+            $wide = [int]$Matches[1]
+            break
+        }
+    }
+}
+$iniText = "[toca-fix]`r`nLog=0`r`nDisclessMode=$([int]$useDiscless)`r`nWidescreen=$wide`r`n"
 if ((Test-Path -LiteralPath $ini) -and ((Get-Content -LiteralPath $ini -Raw) -eq $iniText)) {
     Say 'toca_fix.ini ya tiene esa configuracion.'
 } else {

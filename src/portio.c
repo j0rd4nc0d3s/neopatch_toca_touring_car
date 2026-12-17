@@ -79,6 +79,9 @@ static void logf_(const char *fmt, ...)
     WriteFile(g_log, buf, n, &w, NULL);
 }
 
+/* Used by hooks in other files. */
+void tf_log_str(const char *s) { logf_("%s", s); }
+
 /* Options from toca_fix.ini (next to the exe). All default to 0 = off. */
 static int g_opt_log;       /* Log=1          : write toca_portio*.log and toca_files.log      */
 static int g_opt_discless;  /* DisclessMode=1 : answer "CD-ROM" for the ".:\" pseudo drive    */
@@ -414,6 +417,36 @@ static void hook_iat(const char *dll, const char *func, void *hook, void **orig)
 }
 
 /* ---- in-memory patches (see patchtab.h / patches_1_1a.c) ---------------- */
+static const uint8_t *mem_at(uint32_t va) { return (const uint8_t *)(uintptr_t)va; }
+
+/* Hook stubs live in one page that is never writable and executable at the same time:
+ * it is filled while PAGE_READWRITE (before the game runs) and then switched to PAGE_EXECUTE_READ. */
+static uint8_t *g_stub_page;
+static size_t   g_stub_used;
+#define STUB_PAGE_SIZE 4096
+#define MAX_PATCHES    64
+
+static uint8_t *stub_alloc(size_t n)
+{
+    uint8_t *r;
+    if (!g_stub_page) {
+        g_stub_page = (uint8_t *)VirtualAlloc(NULL, STUB_PAGE_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!g_stub_page) return NULL;
+    }
+    if (g_stub_used + n > STUB_PAGE_SIZE) return NULL;
+    r = g_stub_page + g_stub_used;
+    g_stub_used += (n + 15) & ~(size_t)15;
+    return r;
+}
+
+static int stub_seal(void)
+{
+    DWORD old;
+    if (!VirtualProtect(g_stub_page, STUB_PAGE_SIZE, PAGE_EXECUTE_READ, &old)) return 0;
+    FlushInstructionCache(GetCurrentProcess(), g_stub_page, STUB_PAGE_SIZE);
+    return 1;
+}
+
 /* Hash the exe, find its build in the table and apply every patch whose toca_fix.ini key is on and whose
  * expected bytes are really there. Unknown build, unreadable exe or differing bytes: nothing is touched. */
 static void apply_patches(const char *exe_path, const char *ini_path)
@@ -425,6 +458,9 @@ static void apply_patches(const char *exe_path, const char *ini_path)
     const TfBuild *b;
     size_t i, j;
     int any = 0;
+    int on[MAX_PATCHES];
+    TfDecision d[MAX_PATCHES];
+    uint8_t *stubs[MAX_PATCHES];
 
     /* Do not read and hash a 790 KB exe under the loader lock if no patch is switched on. */
     for (i = 0; i < tf_nbuilds && !any; i++)
@@ -460,23 +496,72 @@ static void apply_patches(const char *exe_path, const char *ini_path)
         return;
     }
     logf_("patches: %s\r\n", b->label);
+    if (b->npatches > MAX_PATCHES) {
+        logf_("patches: table too large (%u), nothing patched\r\n", (unsigned)b->npatches);
+        return;
+    }
+    /* Phase 1: decide everything on untouched memory. */
+    for (i = 0; i < b->npatches; i++)
+        on[i] = GetPrivateProfileIntA("toca-fix", b->patches[i].ini_key, 0, ini_path) != 0;
+    tf_plan(b, on, mem_at, d);
+    for (i = 0; i < b->npatches; i++)
+        if (d[i] == TF_DO_SKIP_BYTES && b->patches[i].group)
+            logf_("group %s: SKIPPED (bytes differ in %s at 0x%06x)\r\n",
+                  b->patches[i].group, b->patches[i].name, (unsigned)b->patches[i].va);
+    /* Phase 2: every site must be writable; a failure cancels its whole group. */
     for (i = 0; i < b->npatches; i++) {
         const TfPatch *p = &b->patches[i];
-        int enabled = GetPrivateProfileIntA("toca-fix", p->ini_key, 0, ini_path) != 0;
+        DWORD old;
+        if (d[i] != TF_DO_APPLY) continue;
+        if (!VirtualProtect((void *)(uintptr_t)p->va, p->len, PAGE_EXECUTE_READWRITE, &old)) {
+            logf_("patch %s: VirtualProtect failed (error %lu)\r\n", p->name, GetLastError());
+            if (p->group) tf_fail_group(b, d, p->group); else d[i] = TF_DO_SKIP_GROUP;
+            continue;
+        }
+        VirtualProtect((void *)(uintptr_t)p->va, p->len, old, &old);
+    }
+    /* Phase 3: build every stub in the read-write page, then make it read-execute. */
+    for (i = 0; i < b->npatches; i++) {
+        const TfPatch *p = &b->patches[i];
+        stubs[i] = NULL;
+        if (d[i] != TF_DO_APPLY || !p->hook) continue;
+        stubs[i] = stub_alloc((size_t)p->len + 18);
+        if (!stubs[i]) {
+            logf_("patch %s: no stub memory\r\n", p->name);
+            if (p->group) tf_fail_group(b, d, p->group); else d[i] = TF_DO_SKIP_GROUP;
+            continue;
+        }
+        tf_build_stub(stubs[i], (uint32_t)(uintptr_t)stubs[i], p->va, p->expect, p->len,
+                      (uint32_t)(uintptr_t)p->hook);
+    }
+    if (g_stub_page && !stub_seal()) {
+        logf_("patches: cannot make the hook stubs executable (error %lu)\r\n", GetLastError());
+        for (i = 0; i < b->npatches; i++)
+            if (b->patches[i].hook && d[i] == TF_DO_APPLY) {
+                if (b->patches[i].group) tf_fail_group(b, d, b->patches[i].group); else d[i] = TF_DO_SKIP_GROUP;
+            }
+    }
+    /* Phase 4: write the sites. */
+    for (i = 0; i < b->npatches; i++) {
+        const TfPatch *p = &b->patches[i];
         void *at = (void *)(uintptr_t)p->va;
         DWORD old;
-        TfPatchResult r = TF_PATCH_DISABLED;
-        if (enabled) {
-            if (!VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
-                logf_("patch %s: SKIPPED (VirtualProtect error %lu)\r\n", p->name, GetLastError());
-                continue;
+        char off_msg[64];
+        static const char *const why[] = {"off", "applied", "SKIPPED (bytes differ)",
+                                          "SKIPPED (another patch of its group cannot be applied)"};
+        if (d[i] == TF_DO_APPLY && VirtualProtect(at, p->len, PAGE_EXECUTE_READWRITE, &old)) {
+            if (p->hook) {
+                tf_encode_jmp((uint8_t *)at, p->va, (uint32_t)(uintptr_t)stubs[i]);
+                memset((uint8_t *)at + 5, 0x90, p->len - 5u);
+            } else {
+                memcpy(at, p->repl, p->len);
             }
-            r = tf_patch_apply(p, 1, (uint8_t *)at);
             VirtualProtect(at, p->len, old, &old);
             FlushInstructionCache(GetCurrentProcess(), at, p->len);
         }
+        snprintf(off_msg, sizeof off_msg, "off (%s=0 or missing in toca_fix.ini)", p->ini_key);
         logf_("patch %s: %s\r\n", p->name,
-              r == TF_PATCH_APPLIED ? "applied" : r == TF_PATCH_MISMATCH ? "SKIPPED (bytes differ)" : "off");
+              d[i] == TF_DO_APPLY && p->hook ? "hooked" : d[i] == TF_DO_OFF ? off_msg : why[d[i]]);
     }
 }
 
@@ -493,7 +578,10 @@ DirectInputCreateA(HINSTANCE hinst, DWORD version, LPVOID *out, LPVOID outer)
         GetSystemDirectoryA(p, MAX_PATH);         /* SysWOW64 in a 32-bit process */
         strcat(p, "\\dinput.dll");
         h = LoadLibraryA(p);
-        if (h) real = (PFN_DICREATEA)GetProcAddress(h, "DirectInputCreateA");
+        if (h) {
+            FARPROC proc = GetProcAddress(h, "DirectInputCreateA");
+            memcpy(&real, &proc, sizeof real);
+        }
         EnterCriticalSection(&g_cs);
         logf_("DirectInputCreateA -> %s (%s)\r\n", p, real ? "ok" : "FAILED");
         LeaveCriticalSection(&g_cs);
@@ -502,10 +590,71 @@ DirectInputCreateA(HINSTANCE hinst, DWORD version, LPVOID *out, LPVOID outer)
     return real(hinst, version, out, outer);
 }
 
+/* ---- fatal-exception log -------------------------------------------------- */
+/* If the game dies with an unhandled exception, write where (module + offset), the registers and whether the
+ * address is inside our hook stubs, so a crash can be told apart from the game simply exiting. */
+/* Reads n bytes of our own process without faulting (a failed read just returns 0). */
+static int peek(uint32_t va, void *out, size_t n)
+{
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), (LPCVOID)(uintptr_t)va, out, n, &got) && got == n;
+}
+
+/* Walks the ebp chain (the game is compiled with frame pointers) and dumps the frame at the crash, so the
+ * arguments and locals of the faulting function can be read from the log. */
+static void crash_frames(uint32_t ebp)
+{
+    uint32_t i, frame = ebp;
+    uint32_t w[8];
+    logf_("  call chain (return addresses):");
+    for (i = 0; i < 10 && frame; i++) {
+        uint32_t pair[2];
+        if (!peek(frame, pair, sizeof pair)) break;
+        logf_(" %08x", pair[1]);
+        if (pair[0] <= frame) break;
+        frame = pair[0];
+    }
+    logf_("\r\n  frame dump (ebp-0x130 .. ebp+0x30):\r\n");
+    for (i = 0; i < (0x130 + 0x30) / 4; i += 8) {
+        uint32_t at = ebp - 0x130 + i * 4;
+        if (!peek(at, w, sizeof w)) break;
+        logf_("    ebp%+05d: %08x %08x %08x %08x %08x %08x %08x %08x\r\n", (int)(at - ebp),
+              w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]);
+    }
+}
+
+static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
+{
+    const CONTEXT *c = ep->ContextRecord;
+    uint32_t eip = (uint32_t)c->Eip;
+    HMODULE m = NULL;
+    char name[MAX_PATH] = "?";
+    uint32_t base = 0;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)(uintptr_t)eip, &m) && m) {
+        const char *sl;
+        GetModuleFileNameA(m, name, MAX_PATH);
+        sl = strrchr(name, '\\');
+        if (sl) memmove(name, sl + 1, strlen(sl));
+        base = (uint32_t)(uintptr_t)m;
+    }
+    logf_("CRASH code=0x%08lx at 0x%08x (%s+0x%x)%s\r\n", ep->ExceptionRecord->ExceptionCode, eip, name,
+          eip - base, (g_stub_page && eip >= (uint32_t)(uintptr_t)g_stub_page &&
+                       eip < (uint32_t)(uintptr_t)g_stub_page + STUB_PAGE_SIZE) ? "  [inside a hook stub]" : "");
+    if (ep->ExceptionRecord->NumberParameters >= 2 &&
+        (ep->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION))
+        logf_("  access violation: %s address 0x%08lx\r\n",
+              ep->ExceptionRecord->ExceptionInformation[0] ? "write" : "read",
+              (unsigned long)ep->ExceptionRecord->ExceptionInformation[1]);
+    logf_("  eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx ebp=%08lx esp=%08lx\r\n",
+          c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    crash_frames((uint32_t)c->Ebp);
+    return EXCEPTION_CONTINUE_SEARCH;   /* let Windows handle it as before */
+}
+
 /* ---- DLL entry ---------------------------------------------------------- */
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
-    (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         char exe[MAX_PATH], path[MAX_PATH + 32], ini[MAX_PATH + 32], *slash;
         DisableThreadLibraryCalls(inst);
@@ -532,6 +681,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         logf_("toca-fix portio.dll loaded (log=%d discless=%d)\r\n  exe: %s\r\n  imagebase: 0x%08x\r\n  cmdline: %s\r\n",
               g_opt_log, g_opt_discless, exe, g_imgbase, GetCommandLineA());
         AddVectoredExceptionHandler(1, veh);
+        SetUnhandledExceptionFilter(crash_filter);
         apply_patches(exe, ini);
 
         /* The file/drive hooks are only needed for logging or disc-less mode. */
@@ -543,6 +693,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             hook_iat("KERNEL32.dll", "WinExec",       (void *)hk_WinExec,       (void **)&real_WinExec);
         }
     } else if (reason == DLL_PROCESS_DETACH) {
+        logf_("process %s\r\n", reserved ? "exiting" : "unloading the DLL");
         write_summary();
     }
     return TRUE;

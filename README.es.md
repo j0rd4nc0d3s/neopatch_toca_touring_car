@@ -70,9 +70,10 @@ El fichero está junto a `tourcars.exe`. Lo crea el instalador; el zip incluye a
 [toca-fix]
 Log=0            ; 1 = escribe toca_portio.log / toca_portio_summary.log / toca_files.log (diagnóstico)
 DisclessMode=0   ; 1 = jugar desde la carpeta del juego sin el CD
+Widescreen=0     ; 1 = pantalla panorámica 16:9 (mira más abajo)
 ```
 
-Las dos opciones valen `0` (desactivadas) si el fichero no existe o la opción no está escrita.
+Todas las opciones valen `0` (desactivadas) si el fichero no existe o la opción no está escrita.
 
 ### Jugar sin el disco (`DisclessMode`, opcional)
 
@@ -83,6 +84,27 @@ Un ajuste opcional para PCs sin lector de CD, o para quien no quiere insertar el
 - **Este proyecto solo ofrece la opción; cada usuario es responsable de cómo la usa.** Debes poseer tu copia original del juego. No la uses con una copia que no sea tuya.
 - Sin la opción (`DisclessMode=0`) el acceso directo pasa la letra de la unidad de CD (por ejemplo `"." "G:" 0`) y el disco original debe estar en esa unidad.
 - **Verificado con el juego real (2026-12-15):** con el exe 1.1a y sin disco en el PC, el juego arranca y están disponibles todos los modos (`toca_portio.log` muestra `patch nocd-argcmp: applied`).
+
+### Pantalla panorámica 16:9 (`Widescreen`, opcional)
+
+Con `Widescreen=1` la resolución **Alta** del juego (menú de gráficos) pasa a ser **854x480 (16:9)** en vez de 640x480, y además:
+
+- la vista 3D es **Hor+**: ves más por los lados y nada se estira (en todas las cámaras; los retrovisores mantienen su aspecto);
+- el HUD de carrera se coloca para 16:9: los elementos principales de un jugador y el cuentarrevoluciones conservan su posición de 640 de ancho y se desplazan con el lado de la pantalla al que pertenecen (el lado izquierdo no se mueve, el centro +107 píxeles, el derecho +214). El resto de elementos mantiene la colocación proporcional del propio juego, igual que todo el HUD en pantalla partida de dos jugadores.
+
+Solo funciona con el `tourcars.exe` **1.1a**; con cualquier otro exe no se cambia nada. Sus parches se aplican todos juntos o ninguno (`toca_portio.log` con `Log=1` dice cuáles).
+**dgVoodoo2 es obligatorio** para esta opción: Windows no ofrece por sí solo un modo 854x480, y el preset Alta busca un modo 854x480, así que sin dgVoodoo listándolo Alta se queda sin modo usable. Los menús siguen funcionando a 640x480, y dgVoodoo los centra en pantalla. Además dgVoodoo convierte 854x480 en la resolución de tu pantalla. Primeros ajustes a probar en `dgVoodoo.conf` (opciones del propio dgVoodoo):
+
+```ini
+[DirectX]
+Resolution                 = h:3840, v:2160   ; o h:2560, v:1440 / h:1920, v:1080
+[DirectXExt]
+ExtraEnumeratedResolutions = 854x480
+```
+
+**Probado en Windows con 1.1a y dgVoodoo2.** Se han comprobado la carrera a 854×480, los menús centrados a 640×480, el HUD de un jugador, los faros y el semáforo de salida (la caja, las luces y el brazo se desplazan 214 píxeles a la derecha para llegar al borde de la pantalla).
+
+Con `Log=1`, cada arranque sobrescribe `toca_portio.log`. Guárdalo antes de volver a abrir el juego.
 
 ## Jugar con mejores gráficos (dgVoodoo, opcional)
 

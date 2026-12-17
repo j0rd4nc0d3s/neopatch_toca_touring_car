@@ -70,9 +70,10 @@ The file sits next to `tourcars.exe`. The installer creates it; the zip also has
 [toca-fix]
 Log=0            ; 1 = write toca_portio.log / toca_portio_summary.log / toca_files.log (diagnostics)
 DisclessMode=0   ; 1 = play from the game folder without the CD
+Widescreen=0     ; 1 = 16:9 widescreen (see below)
 ```
 
-Both options are `0` (off) when the file is missing or the option is not written.
+Every option is `0` (off) when the file is missing or the option is not written.
 
 ### Play without the disc (`DisclessMode`, optional)
 
@@ -83,6 +84,27 @@ An optional setting for PCs that have no CD drive, or for people who do not want
 - **This project only offers the option; each user is responsible for how they use it.** You must own your original copy of the game. Do not use it with a copy you do not own.
 - Without the option (`DisclessMode=0`) the shortcut passes the CD drive letter (for example `"." "G:" 0`) and the original disc must be in that drive.
 - **Verified with the real game (2026-12-15):** on the 1.1a exe, with no disc in the PC, the game starts and every game mode is available (`toca_portio.log` shows `patch nocd-argcmp: applied`).
+
+### 16:9 widescreen (`Widescreen`, optional)
+
+With `Widescreen=1` the game's **High** resolution (graphics menu) becomes **854x480 (16:9)** instead of 640x480, and:
+
+- the 3D view is **Hor+**: you see more on the sides and nothing is stretched (every camera; mirrors keep their look);
+- the race HUD is placed for 16:9: the main single-player elements and the rev-counter keep their 640-wide position and move with the side of the screen they belong to (left side stays, centre +107 pixels, right side +214). Other elements keep the game's own proportional placement, and so does the whole HUD in two-player split screen.
+
+It only works on the **1.1a** `tourcars.exe`; on any other exe nothing is changed. All its patches are applied together or not at all (`toca_portio.log` with `Log=1` says which).
+**dgVoodoo2 is required** for this option: Windows does not offer an 854x480 mode by itself, and the High preset looks for an 854x480 mode, so without dgVoodoo listing it High keeps no usable mode. The menus keep running at 640x480, which dgVoodoo centres on screen. dgVoodoo also turns 854x480 into your screen's resolution. First settings to try in `dgVoodoo.conf` (dgVoodoo's own options):
+
+```ini
+[DirectX]
+Resolution                 = h:3840, v:2160   ; or h:2560, v:1440 / h:1920, v:1080
+[DirectXExt]
+ExtraEnumeratedResolutions = 854x480
+```
+
+**Tested on Windows with 1.1a and dgVoodoo2.** Checks covered 854×480 racing, centred 640×480 menus, the single-player HUD, headlights and the starting gantry (housing, lights and arm shifted 214 pixels to the right so the arm reaches the screen edge).
+
+With `Log=1`, each launch overwrites `toca_portio.log`. Save a copy before restarting the game.
 
 ## Play with better graphics (dgVoodoo, optional)
 
