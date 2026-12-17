@@ -30,11 +30,10 @@ static const uint8_t ws_mov_ebp4_r[7] = {0xc7, 0x45, 0xfc, 0x56, 0x03, 0x00, 0x0
 static const uint8_t ws_cmp_eax_e[5]  = {0x3d, 0x80, 0x02, 0x00, 0x00};               /* cmp eax,640 */
 static const uint8_t ws_cmp_eax_r[5]  = {0x3d, 0x56, 0x03, 0x00, 0x00};               /* cmp eax,854 */
 /* Hook sites: whole, position-independent instructions moved into the stub. */
-static const uint8_t ws_scenevp_e[6] = {0x55, 0x8b, 0xec, 0x83, 0xec, 0x0c};            /* push ebp; mov ebp,esp; sub esp,0xc */
+static const uint8_t ws_gantry_e[9] = {0x66, 0xc7, 0x05, 0xa8, 0x29, 0x4f, 0x00, 0x0b, 0x00}; /* mov word [0x4f29a8],11 */
 static const uint8_t ws_proj1_e[6] = {0x8d, 0x45, 0xa8, 0x50, 0x6a, 0x03};            /* lea eax,[ebp-0x58]; push eax; push 3 */
 static const uint8_t ws_proj2_e[6] = {0x8d, 0x4d, 0xc0, 0x51, 0x6a, 0x03};            /* lea ecx,[ebp-0x40]; push ecx; push 3 */
 static const uint8_t ws_proj3_e[6] = {0x8d, 0x45, 0x80, 0x50, 0x6a, 0x03};            /* lea eax,[ebp-0x80]; push eax; push 3 */
-static const uint8_t ws_vp_e[6]   = {0x55, 0x8b, 0xec, 0x83, 0xec, 0x18};             /* push ebp; mov ebp,esp; sub esp,0x18 */
 /* Blit guard (see blitguard.h): two hooks right after the Lock calls of the glyph/sprite blit 0x46f9ac. */
 static const uint8_t bg_src_e[10] = {0xc7, 0x85, 0x7c, 0xff, 0xff, 0xff, 0x6c, 0x00, 0x00, 0x00};  /* mov [ebp-0x84],0x6c */
 static const uint8_t bg_dst_e[10] = {0x0f, 0xbf, 0x45, 0xfc, 0x8b, 0x8d, 0xec, 0xfe, 0xff, 0xff};  /* movsx eax,[ebp-4]; mov ecx,[ebp-0x114] */
@@ -50,11 +49,10 @@ static const TfPatch patches_1_1a[] = {
     {"ws-layout-1",         "Widescreen", 0x41aebb, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
     {"ws-layout-2",         "Widescreen", 0x41b00e, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
     {"ws-layout-3",         "Widescreen", 0x41dc1f, 5, ws_cmp_eax_e,  ws_cmp_eax_r,  "widescreen", NULL},
-    {"ws-scene-vp",         "Widescreen", 0x41faf0, 6, ws_scenevp_e, NULL, "widescreen", ws_on_scene_vp},
+    {"ws-gantry",           "Widescreen", 0x4505b9, 9, ws_gantry_e, NULL, "widescreen", ws_on_gantry},
     {"ws-proj-1",           "Widescreen", 0x48f08b, 6, ws_proj1_e, NULL, "widescreen", ws_on_proj_1},
     {"ws-proj-2",           "Widescreen", 0x48f2cd, 6, ws_proj2_e, NULL, "widescreen", ws_on_proj_2},
     {"ws-proj-3",           "Widescreen", 0x48f5da, 6, ws_proj3_e, NULL, "widescreen", ws_on_proj_3},
-    {"ws-viewport",         "Widescreen", 0x48fa83, 6, ws_vp_e,  NULL, "widescreen", ws_on_viewport},
     {"ws-hud-exit-1",       "Widescreen", 0x41ddd8, 7, ws_hud_e, NULL, "widescreen", ws_on_hud_layout},
     {"blit-lock-src",       "Widescreen", 0x46fb06, 10, bg_src_e, NULL, "blitguard", bg_on_lock_src},
     {"blit-lock-dst",       "Widescreen", 0x46fb32, 10, bg_dst_e, NULL, "blitguard", bg_on_lock_dst},

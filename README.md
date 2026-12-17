@@ -102,7 +102,9 @@ Resolution                 = h:3840, v:2160   ; or h:2560, v:1440 / h:1920, v:10
 ExtraEnumeratedResolutions = 854x480
 ```
 
-**Not tested with the real game yet.** Known limitation: the front-end menus are 640 pixels wide and are drawn on the left of the 854-wide screen.
+**Tested on Windows with 1.1a and dgVoodoo2.** Checks covered 854×480 racing, centred 640×480 menus, the single-player HUD, headlights and the starting gantry (housing, lights and arm shifted 214 pixels to the right so the arm reaches the screen edge).
+
+With `Log=1`, each launch overwrites `toca_portio.log`. Save a copy before restarting the game.
 
 ## Play with better graphics (dgVoodoo, optional)
 

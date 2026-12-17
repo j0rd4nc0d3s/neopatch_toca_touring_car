@@ -50,12 +50,12 @@ AuToMaNiAk005 widescreen fix (v1.0, diffed against the original exe).
   0x4c3028, 0x4c30c0, 0x4c30c8, 0x4c30d0, 0x4c30f0, 0x4c3108, 0x4c3110, 0x4c3118, 0x4c31f0, 0x4c32a0, 0x4c32c0,
   0x4c3320, 0x4c3330, 0x4c3338, 0x4c3350, 0x4c3358, 0x4c3368, 0x4c3370, 0x4c33c8, 0x4c33f0, 0x4c33f8, 0x4c3400,
   0x4c3418, 0x4c3420, 0x4c3428, 0x4c3430, 0x4c3438, 0x4c3440, 0x4c3460.
-- Separate structure set at 0x450436..0x450499 (words at 0x4f2980..0x4f29c6, read at 0x41f7ef..0x41f8fe); the
-  reference fix adds 214 to 0x4f2988 (229) and 0x4f2980 (485). Meaning unknown: left out until seen in game.
 
 ## Widescreen rule used
-After the layout (with the 854 mode): proportional rects get `x640 = round(x * 640 / 854)`, rev-counter rects are
+After the layout (with the 854 mode): proportional rects get `x640 = sign(x) * ceil(abs(x) * 640 / 854)`, rev-counter rects are
 already in 640 units; then `x = x640 + {0, 107, 214}` by the third of 640 the rect centre (`x640 + w/2`) falls in.
+
+The game truncates the signed division towards zero (e.g. 0x41b41e..0x41b429). Rounding away from zero recovers the original coordinate.
 
 ## Menu mode, and what 0x487b0e really is (found with in-game screenshots)
 - 0x487b0e (`ret 0xc`, caller 0x48e90c) is the per-vertex LIGHTING routine: it builds a 3x3 light basis from 0x4b9920..,
@@ -74,3 +74,19 @@ already in 640 units; then `x = x640 + {0, 107, 214}` by the third of 640 the re
   setup sites (0x48f0a5, 0x48f2e8, 0x48f5f4; matrices at ebp-0x58, -0x40, -0x80) are hooked just before the `lea; push;
   push 3`, scaling column 0 once when the mode is 854 wide. This replaces the old hook on the copy (0x47a7e5).
   Symptom before: flares ~1.33x further from the centre than the tail lights, seen only in non-640 modes.
+
+## Starting gantry (1.1a)
+- Windows traces showed 854 in both the scene table and the Direct3D viewport during racing.
+  Disabling Hor+ left the housing and arm fixed. The surface copy at 0x47146c (return 0x471491)
+  appeared only in 640 mode. The race copy returning to 0x439f6b already targeted 854x480.
+- The 854 trace of the sprite queue at 0x490c10 showed the same two destinations in all three
+  start states (returns 0x41f7fe/0x41f818, 0x41f873/0x41f88d and 0x41f947/0x41f961).
+  The housing at 0x4f2988 was (229,50,256,128) and the arm at 0x4f2980 was (485,50,155,128).
+  The lights were at x=240,289,338 and y=52,113. Both rows derive x from the housing
+  (0x41f82a and 0x41f8fe) plus 11 and increments of 49.
+- Hook 0x4505b9 follows the layout branches and displaces the nine-byte store of the first
+  lamp offset (11). In 854 mode, move the full pair right by 214 before the game queues it.
+  Confirmed on Windows: shifted x values are 443 and 699, with exclusive right edge 854 and lamps at 454,503,552.
+  The compact variant (0x45051d..0x450541, width 184 and a 1x1 arm) is left alone.
+- Removed the temporary queue, copy, stretch and glyph probes. With Log=1 the layout logs the
+  resulting positions. Save toca_portio.log before relaunching with logging enabled (CREATE_ALWAYS).

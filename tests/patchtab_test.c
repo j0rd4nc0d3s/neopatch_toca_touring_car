@@ -151,7 +151,8 @@ int main(void)
         static const struct { const char *name; uint32_t va; int hook; } want[] = {
             {"ws-mode-filter-max", 0x49f6a7, 0}, {"ws-mode-filter-slot", 0x49f6f7, 0}, {"ws-preset-high", 0x46a0b9, 0}, {"ws-preset-scan", 0x46a0e3, 0},
             {"ws-layout-1", 0x41aebb, 0}, {"ws-layout-2", 0x41b00e, 0}, {"ws-layout-3", 0x41dc1f, 0},
-            {"ws-proj-1", 0x48f08b, 1}, {"ws-proj-2", 0x48f2cd, 1}, {"ws-proj-3", 0x48f5da, 1}, {"ws-viewport", 0x48fa83, 1}, {"ws-scene-vp", 0x41faf0, 1},
+            {"ws-gantry", 0x4505b9, 1},
+            {"ws-proj-1", 0x48f08b, 1}, {"ws-proj-2", 0x48f2cd, 1}, {"ws-proj-3", 0x48f5da, 1},
             {"ws-hud-exit-1", 0x41ddd8, 1}, {"ws-hud-exit-2", 0x41ddfe, 1},
         };
         const TfBuild *b = tf_find_build(H);
@@ -201,17 +202,36 @@ int main(void)
             }
         }
         {
-            /* the scene viewport table is built once from two globals: follow the real mode width, only for 854 */
-            CHECK(ws_scene_width(640, 854) == 854, "scene width 640 -> 854 when the mode is 854 wide");
-            CHECK(ws_scene_width(640, 640) == 640, "scene width kept when the mode is 640");
-            CHECK(ws_scene_width(640, 0) == 640, "scene width kept when the mode is unknown");
-            CHECK(ws_scene_width(512, 720) == 512, "scene width kept for modes other than 854");
+            short box[] = {229, 50, 256, 128}, arm[] = {485, 50, 155, 128};
+            short compact[] = {229, 176, 184, 128}, hidden[] = {0, 0, 1, 1};
+            for (i = 0; i < b->npatches; i++)
+                CHECK(b->patches[i].va != 0x41faf0 && b->patches[i].va != 0x48fa83 &&
+                      strncmp(b->patches[i].name, "trace-", 6), "no temporary probes");
+            ws_anchor_gantry(box, arm, 320);
+            ws_anchor_gantry(box, arm, 512);
+            ws_anchor_gantry(box, arm, 640);
+            CHECK(box[0] == 229 && arm[0] == 485, "gantry unchanged outside 854");
+            ws_anchor_gantry(compact, hidden, 854);
+            CHECK(compact[0] == 229 && hidden[0] == 0, "compact layout unchanged");
+            ws_anchor_gantry(box, arm, 854);
+            CHECK(box[0] == 443 && arm[0] == 699 && box[0]+box[2] == arm[0] &&
+                  arm[0]+arm[2] == 854, "gantry stays joined at right edge");
+            CHECK(box[1] == 50 && arm[1] == 50 && box[3] == 128 && arm[3] == 128,
+                  "gantry vertical layout unchanged");
+            ws_anchor_gantry(box, arm, 854);
+            CHECK(box[0] == 443 && arm[0] == 699, "gantry never moves twice");
         }
         ws_scale_column0(m, 0.75f);
         CHECK(m[0] == 0.75f && m[4] == 0.0f && m[5] == 1.0f && m[10] == 1.0f && m[15] == 1.0f,
               "ws_scale_column0 scales only elements 0, 4, 8, 12");
         m[4] = 2.0f; m[12] = 4.0f; ws_scale_column0(m, 0.5f);
         CHECK(m[4] == 1.0f && m[12] == 2.0f && m[1] == 0.0f, "ws_scale_column0 on non-zero column entries");
+        for (int x = -640; x <= 640; x++) {
+            if (ws_unscale_x(x * WS_WIDTH / WS_BASE_W) != x) {
+                CHECK(0, "recover every HUD x after integer truncation");
+                break;
+            }
+        }
         CHECK(ws_unscale_x(854) == 640 && ws_unscale_x(0) == 0 && ws_unscale_x(603) == 452 && ws_unscale_x(-8) == -6,
               "ws_unscale_x inverts the proportional layout (rounded)");
         CHECK(ws_anchor_x(10, 40) == 10, "left third stays");

@@ -8,6 +8,7 @@ is not part of the repo).
 Exit code 0 when the hash is the 1.1a one and every patch's expected bytes are in place, else 1.
 Standard library only.
 """
+import argparse
 import hashlib
 import os
 import re
@@ -57,14 +58,21 @@ def parse_table(src):
 
 
 def main(argv):
-    if len(argv) < 2:
-        print(__doc__)
-        return 2
-    exe = open(argv[1], 'rb').read()
-    secs = sections(exe)
-    if len(argv) == 5 and argv[2] == '--dump':
-        print(read_va(exe, secs, int(argv[3], 0), int(argv[4], 0)).hex(' '))
-        return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('exe')
+    parser.add_argument('--dump', nargs=2, type=lambda s: int(s, 0), metavar=('VA', 'N'))
+    args = parser.parse_args(argv[1:])
+    if args.dump and (not 0 <= args.dump[0] <= 0xffffffff or args.dump[1] <= 0):
+        parser.error('expected a 32-bit VA and a positive byte count')
+    try:
+        with open(args.exe, 'rb') as f:
+            exe = f.read()
+        secs = sections(exe)
+        if args.dump:
+            print(read_va(exe, secs, *args.dump).hex(' '))
+            return 0
+    except (OSError, ValueError, struct.error) as error:
+        parser.error(str(error))
     sha, patches = parse_table(open(TABLE, encoding='utf-8').read())
     ok = True
     got = hashlib.sha256(exe).hexdigest()

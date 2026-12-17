@@ -3,8 +3,7 @@
  *
  * The game's "High" preset runs at 854x480 (byte patches in patches_1_1a.c). Then:
  *  - Hor+: the camera matrix has no aspect input, so on an 854-wide viewport the picture would be stretched.
- *    Column 0 (clip-space x) of the camera matrix copy 0x4b98e0 is multiplied by k = (4/3)/(16/9) = 0.75,
- *    only while the current viewport is full width (854): mirrors and other small views keep their look.
+ *    Scale column 0 by 0.75 before both rendering paths use the projection in 854 mode.
  *  - HUD: the layout 0x41ad80 places most elements proportionally (x = width * c / 640) and the rev-counter from
  *    a table of 640-wide positions. After it runs, known screen rects {x, y, w, h} get their 640 x back and are
  *    anchored: left third +0, middle +107, right +214.
@@ -14,11 +13,6 @@
 #define MODE_PTR     0x4b9ad0u   /* -> current display mode, first dword = width */
 #define CFG_PTR      0x4b0660u   /* -> game config; +0xac == 2 for a two-player (split-screen) race */
 #define WS_K         0.75f
-
-int ws_scene_width(int cur_w, int mode_w)
-{
-    return mode_w == WS_WIDTH ? WS_WIDTH : cur_w;
-}
 
 void ws_scale_proj_for_mode(float m[16], int mode_w)
 {
@@ -33,8 +27,19 @@ void ws_scale_column0(float m[16], float k)
 
 int ws_unscale_x(int x_wide)
 {
-    long v = (long)x_wide * WS_BASE_W;
-    return (int)(v >= 0 ? (v + WS_WIDTH / 2) / WS_WIDTH : -((-v + WS_WIDTH / 2) / WS_WIDTH));
+    /* The game truncates x * 854 / 640 towards zero. Invert by rounding away from zero. */
+    int64_t v = (int64_t)x_wide * WS_BASE_W;
+    return (int)((v + (v < 0 ? 1 - WS_WIDTH : WS_WIDTH - 1)) / WS_WIDTH);
+}
+
+/* Only the full 640 layout has these two adjacent sprites. The compact
+ * variant replaces the arm with a 1x1 rectangle at the origin. */
+void ws_anchor_gantry(short box[4], short arm[4], int mode_w)
+{
+    if (mode_w != WS_WIDTH || box[0] != 229 || box[2] != 256 ||
+        arm[0] != 485 || arm[2] != 155) return;
+    box[0] += WS_WIDTH - WS_BASE_W;
+    arm[0] += WS_WIDTH - WS_BASE_W;
 }
 
 int ws_anchor_x(int x640, int w)
@@ -65,7 +70,6 @@ int ws_enum_keep(int w, int h, int bpp, uint32_t *seen)
 #if defined(_WIN32)
 #include <stdio.h>
 void tf_log_str(const char *s);   /* portio.c */
-int tf_opt_horplus(void);         /* portio.c: HorPlus key of toca_fix.ini, default 1 */
 /* ---- game-side hooks (32-bit Windows only: they read and write the game's own memory) ---- */
 static int mode_width(void)
 {
@@ -79,7 +83,6 @@ static int mode_width(void)
  * The hook sits on `lea reg,[ebp-OFF]; push reg; push 3`, so the matrix is at ebp-OFF. */
 static void scale_local_proj(const TfRegs *r, unsigned off)
 {
-    if (!tf_opt_horplus()) return;   /* diagnostic: 854 mode without the horizontal compensation */
     ws_scale_proj_for_mode((float *)(uintptr_t)(r->ebp - off), mode_width());
 }
 
@@ -87,53 +90,18 @@ void ws_on_proj_1(TfRegs *r) { scale_local_proj(r, 0x58); }   /* 0x48f08b */
 void ws_on_proj_2(TfRegs *r) { scale_local_proj(r, 0x40); }   /* 0x48f2cd */
 void ws_on_proj_3(TfRegs *r) { scale_local_proj(r, 0x80); }   /* 0x48f5da */
 
-/* The scene viewport table (0x4c3a98, built by 0x41faf0 from these two globals) feeds the pass that draws the track
- * scenery: the semaphore, its gantry, the stands. Left at 640 wide, that pass is clipped to the left 640 columns and
- * projected as 4:3. At entry of the builder, bring the globals in line with the real mode. */
-#define SCENE_W 0x4c3a76u
-#define SCENE_H 0x4c3a78u
-void ws_on_scene_vp(TfRegs *r)
+/* Both rows of lamps use box[0] as their origin when the game queues them. */
+void ws_on_gantry(TfRegs *r)
 {
-    short *pw = (short *)(uintptr_t)SCENE_W, *ph = (short *)(uintptr_t)SCENE_H;
-    const int *mode = *(int *const *)(uintptr_t)MODE_PTR;
-    int w = ws_scene_width(*pw, mode ? mode[0] : 0);
-    char l[120];
+    short *box = (short *)(uintptr_t)0x4f2988u;
+    short *arm = (short *)(uintptr_t)0x4f2980u;
+    int width = mode_width();
+    char line[96];
     (void)r;
-    snprintf(l, sizeof l, "scene viewport table: was %dx%d, mode %dx%d -> width %d  (HorPlus=%d)\r\n", *pw, *ph, mode ? mode[0] : -1, mode ? mode[1] : -1, w, tf_opt_horplus());
-    tf_log_str(l);
-    if (w != *pw) {
-        *pw = (short)w;
-        if (mode && mode[1] > 0) *ph = (short)mode[1];
-    }
-}
-
-/* Log only: the SEQUENCE of viewports. A line is written whenever the size or the caller changes from the previous
- * call (up to 80 lines), so a pass that alternates every frame shows up as a repeating pattern. The D3D viewport
- * structure that the game already filled (vp+8: size, x, y, width, height ...) is logged too. */
-void ws_on_viewport(TfRegs *r)
-{
-    /* At the function entry: [esp] = return address, [esp+4] = short vp[4] = {x, y, w, h}. */
-    static unsigned long prev_k0 = ~0ul, prev_k1, prev_ret;
-    static int nlines;
-    static unsigned long calls;
-    const short *vp = *(const short *const *)(uintptr_t)(r->esp + 4);
-    unsigned long ret = *(const unsigned long *)(uintptr_t)r->esp;
-    unsigned long k0, k1;
-    if (!vp) return;
-    calls++;
-    k0 = ((unsigned long)(unsigned short)vp[0] << 16) | (unsigned short)vp[1];
-    k1 = ((unsigned long)(unsigned short)vp[2] << 16) | (unsigned short)vp[3];
-    if (k0 == prev_k0 && k1 == prev_k1 && ret == prev_ret) return;
-    prev_k0 = k0; prev_k1 = k1; prev_ret = ret;
-    if (nlines >= 80) return;
-    nlines++;
-    {
-        char l[200];
-        const unsigned long *d3d = (const unsigned long *)(const void *)(vp + 4);   /* D3DVIEWPORT2 at vp+8 */
-        snprintf(l, sizeof l, "viewport call %lu: (%d,%d) %dx%d  d3d x=%lu y=%lu w=%lu h=%lu  game mode width=%d  from 0x%lx\r\n",
-                 calls, vp[0], vp[1], vp[2], vp[3], d3d[1], d3d[2], d3d[3], d3d[4], mode_width(), ret);
-        tf_log_str(l);
-    }
+    ws_anchor_gantry(box, arm, width);
+    snprintf(line, sizeof line, "gantry mode=%d box=%d arm=%d right=%d\r\n",
+             width, box[0], arm[0], arm[0] + arm[2]);
+    tf_log_str(line);
 }
 
 /* DDSURFACEDESC at [esp+4]: +8 height, +0xc width, +0x54 bits per pixel. The 8-bit list is only used by the menus,
@@ -184,11 +152,10 @@ void ws_on_hud_layout(TfRegs *r)
 }
 #else
 /* Host build (unit tests): the hooks are never called. */
-void ws_on_scene_vp(TfRegs *r) { (void)r; }
+void ws_on_gantry(TfRegs *r) { (void)r; }
 void ws_on_proj_1(TfRegs *r) { (void)r; }
 void ws_on_proj_2(TfRegs *r) { (void)r; }
 void ws_on_proj_3(TfRegs *r) { (void)r; }
-void ws_on_viewport(TfRegs *r) { (void)r; }
 void ws_on_hud_layout(TfRegs *r) { (void)r; }
 void ws_on_enum_mode(TfRegs *r) { (void)r; }
 #endif

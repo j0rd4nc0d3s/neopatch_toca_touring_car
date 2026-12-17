@@ -102,7 +102,9 @@ Resolution                 = h:3840, v:2160   ; o h:2560, v:1440 / h:1920, v:108
 ExtraEnumeratedResolutions = 854x480
 ```
 
-**Aún no probado con el juego real.** Limitación conocida: los menús son de 640 píxeles de ancho y se dibujan a la izquierda de la pantalla de 854.
+**Probado en Windows con 1.1a y dgVoodoo2.** Se han comprobado la carrera a 854×480, los menús centrados a 640×480, el HUD de un jugador, los faros y el semáforo de salida (la caja, las luces y el brazo se desplazan 214 píxeles a la derecha para llegar al borde de la pantalla).
+
+Con `Log=1`, cada arranque sobrescribe `toca_portio.log`. Guárdalo antes de volver a abrir el juego.
 
 ## Jugar con mejores gráficos (dgVoodoo, opcional)
 

@@ -84,8 +84,6 @@ void tf_log_str(const char *s) { logf_("%s", s); }
 
 /* Options from toca_fix.ini (next to the exe). All default to 0 = off. */
 static int g_opt_log;       /* Log=1          : write toca_portio*.log and toca_files.log      */
-static int g_opt_horplus = 1; /* HorPlus=0 : diagnostic, keep the 854 mode but do not scale the projection */
-int tf_opt_horplus(void) { return g_opt_horplus; }
 static int g_opt_discless;  /* DisclessMode=1 : answer "CD-ROM" for the ".:\" pseudo drive    */
 
 static void write_summary(void)
@@ -506,6 +504,10 @@ static void apply_patches(const char *exe_path, const char *ini_path)
     for (i = 0; i < b->npatches; i++)
         on[i] = GetPrivateProfileIntA("toca-fix", b->patches[i].ini_key, 0, ini_path) != 0;
     tf_plan(b, on, mem_at, d);
+    for (i = 0; i < b->npatches; i++)
+        if (d[i] == TF_DO_SKIP_BYTES && b->patches[i].group)
+            logf_("group %s: SKIPPED (bytes differ in %s at 0x%06x)\r\n",
+                  b->patches[i].group, b->patches[i].name, (unsigned)b->patches[i].va);
     /* Phase 2: every site must be writable; a failure cancels its whole group. */
     for (i = 0; i < b->npatches; i++) {
         const TfPatch *p = &b->patches[i];
@@ -576,7 +578,10 @@ DirectInputCreateA(HINSTANCE hinst, DWORD version, LPVOID *out, LPVOID outer)
         GetSystemDirectoryA(p, MAX_PATH);         /* SysWOW64 in a 32-bit process */
         strcat(p, "\\dinput.dll");
         h = LoadLibraryA(p);
-        if (h) real = (PFN_DICREATEA)GetProcAddress(h, "DirectInputCreateA");
+        if (h) {
+            FARPROC proc = GetProcAddress(h, "DirectInputCreateA");
+            memcpy(&real, &proc, sizeof real);
+        }
         EnterCriticalSection(&g_cs);
         logf_("DirectInputCreateA -> %s (%s)\r\n", p, real ? "ok" : "FAILED");
         LeaveCriticalSection(&g_cs);
@@ -664,7 +669,6 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         snprintf(ini, sizeof ini, "%s\\toca_fix.ini", g_dir);
         g_opt_log      = GetPrivateProfileIntA("toca-fix", "Log", 0, ini) != 0;
         g_opt_discless = GetPrivateProfileIntA("toca-fix", "DisclessMode", 0, ini) != 0;
-        g_opt_horplus  = GetPrivateProfileIntA("toca-fix", "HorPlus", 1, ini) != 0;
 
         if (g_opt_log) {
             snprintf(path, sizeof path, "%s\\" LOG_NAME, g_dir);
