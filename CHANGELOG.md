@@ -8,6 +8,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
 ### English
 
 #### Added
@@ -70,5 +72,6 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Los vídeos Indeo IV41 no se reproducen, salvo la intro de Codemasters.
 - El paso del parche y el arranque del juego desde una instalación limpia aún no se han probado de extremo a extremo.
 
-[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/releases/tag/v1.0.0
