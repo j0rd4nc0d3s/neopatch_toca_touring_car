@@ -44,6 +44,11 @@ static const uint8_t ws_hud_e[7]  = {0x5f, 0x5e, 0x5d, 0x5b, 0x83, 0xc4, 0x10}; 
 /* The race sets 2/(30+30) seconds. The menu has a separate setup at 0x46371a. */
 static const uint8_t race30_e[4] = {0xc6, 0x45, 0xc4, 0x02};
 static const uint8_t race60_r[4] = {0xc6, 0x45, 0xc4, 0x01};
+static const uint8_t air_e[5] = {0x57, 0x33, 0xff, 0x33, 0xc9}; /* push edi; xor edi,edi; xor ecx,ecx */
+/* High preset squares two Q16.16 immediates per distance. */
+static const uint8_t lod20[10] = {0xb8,0,0,20,0,0xba,0,0,20,0};
+static const uint8_t lod40[10] = {0xb8,0,0,40,0,0xba,0,0,40,0};
+static const uint8_t lod80[10] = {0xb8,0,0,80,0,0xba,0,0,80,0};
 static const uint8_t flags_e[5] = {0x8d, 0x41, 0xff, 0x3b, 0xc5}; /* lea eax,[ecx-1]; cmp eax,ebp */
 static const uint8_t wiper_e[5] = {0xa1, 0x78, 0x53, 0x4d, 0x00}; /* mov eax,[0x4d5378] */
 static const uint8_t wiper_r[5] = {0x90, 0x90, 0x90, 0x90, 0x90}; /* hook supplies eax */
@@ -58,6 +63,9 @@ static const TfPatch patches_1_1a[] = {
     {"race-dt", "Race60FPS", 0x412b96, 5, dt_e, NULL, "race60", race_guard_dt},
     {"race-flags", "Race60FPS", 0x421e6d, 5, flags_e, NULL, "race60", race_flags},
     {"race-wiper", "Race60FPS", 0x42db65, 5, wiper_e, wiper_r, "race60", race_wiper},
+    {"race-air", "Race60FPS", 0x43dfca, 5, air_e, NULL, "race60", race_air},
+    {"lod-high", "OpponentDetail", 0x452477, 10, lod20, lod40, "opponent-detail", NULL},
+    {"lod-medium", "OpponentDetail", 0x45248c, 10, lod40, lod80, "opponent-detail", NULL},
     {"race-far", "DrawDistance", 0x48f609, 9, projection_e, NULL, "distance", race_projection},
     {"race-update", "Log", 0x44a322, 6, update_e, NULL, "race-log", race_update},
     {"race-submit", "Log", 0x48269e, 6, frame_e, NULL, "race-log", race_present},

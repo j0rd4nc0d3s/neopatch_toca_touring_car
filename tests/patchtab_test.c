@@ -340,19 +340,40 @@ int main(void)
     printf("[10] race timing and projection\n");
     {
         const TfBuild *b = &tf_builds[0];
-        unsigned count = 0;
+        unsigned count = 0, lod = 0;
         for (size_t i = 0; i < b->npatches; i++) {
             const TfPatch *p = &b->patches[i];
+            if (!strcmp(p->ini_key, "OpponentDetail")) {
+                unsigned d = p->va == 0x452477 ? 20 : 40;
+                uint8_t bytes[] = {0xb8,0,0,d,0,0xba,0,0,d,0};
+                CHECK(p->group && !strcmp(p->group, "opponent-detail") && !p->hook &&
+                      p->len == 10 && !memcmp(p->expect, bytes, 10), "original LOD operands");
+                bytes[3] = bytes[8] = 2*d;
+                CHECK(p->len == 10 && p->repl && !memcmp(p->repl, bytes, 10), "double both LOD operands");
+                lod |= p->va == 0x452477 ? 1 : p->va == 0x45248c ? 2 : 4;
+            }
             if (strcmp(p->ini_key, "Race60FPS")) continue;
             count++;
             CHECK(p->group && !strcmp(p->group, "race60"), "race patches share a group");
             CHECK((p->va == 0x44fdc0 && p->len == 4 && p->expect[3] == 2 && p->repl[3] == 1) ||
                   (p->va == 0x412b96 && p->hook) ||
+                  (p->va == 0x43dfca && p->hook == race_air && p->len == 5 && !p->repl) ||
                   (p->va == 0x421e6d && p->hook == race_flags) ||
                   (p->va == 0x42db65 && p->hook == race_wiper && p->len == 5 && p->repl &&
                    !memcmp(p->repl, "\x90\x90\x90\x90\x90", 5)), "race timing and animation sites");
         }
-        CHECK(count == 4, "race patches present");
+        CHECK(count == 5, "race patches present");
+        CHECK(lod == 3, "both opponent detail thresholds");
+        unsigned phase_air = 5u << 15, ticks = 0;
+        for (int i = 0; i < 60; i++) {
+            TfRegs r = {.eax = 3, .ecx = 123};
+            ticks += race_air_tick(&r, &phase_air, 27307);
+            CHECK(r.eax == (i % 2 ? 0u : 3u) && r.ecx == 123, "skip only the horizon loop");
+        }
+        CHECK(ticks == 30, "30 horizon updates per second");
+        CHECK(race_car_valid(0, 1) && race_car_valid(15, 16) &&
+              !race_car_valid(-1, 16) && !race_car_valid(16, 17) &&
+              !race_car_valid(1, 1) && !race_car_valid(0, 0), "camera car bounds");
         CHECK(race_far(0x451bed, 0x4000, 250<<16, 3) == 750<<16 &&
               race_far(0x451bed, 0x4000, 150<<16, 3) == 450<<16, "3x track projection");
         CHECK(race_far(0x451bed, 0x4000, 250<<16, 0) == 250<<16 &&

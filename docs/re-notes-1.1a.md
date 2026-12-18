@@ -158,3 +158,33 @@ at most one advance per call. Log field anim counts scheduled ticks in
 this path only when Race60FPS is enabled. No change to vehicle integration.
 DrawDistance=1 keeps 2.5x. DrawDistance=3 scales the same stack argument
 by 3, at most 750 units. Visible extent and frame cost need testing.
+
+## Phase 3 · Opponent detail and horizon trial 4
+
+The Windows E/F runs confirmed normal flags and wipers. Over complete
+windows, submissions rose from 30.02/s to 60.03/s while accumulated dt
+stayed near 25.01 units/s. Both runs set the far plane to 750 instead of
+250. Neither that argument nor elapsed simulation time establishes how
+far models remain detailed or how the car responds off track.
+
+0x427648 calls 0x423ff0 for horizontal squared distance (axis limit 80).
+0x427656 exempts the followed car from the distance switch. Comparisons
+at 0x427687 and 0x4276e9 use 0x4f293c and 0x4f295c. OpponentDetail=1
+changes both Q16.16 operands before each square in preset 3 at 0x452477
+and 0x45248c, from 20/40 to 40/80. The original demotion loops at
+0x4277a9 and 0x427872 still enforce the high/medium budgets of 4/5.
+Log field lod2 reports the squared thresholds (400,1600 or 1600,6400).
+
+The first horizon record in SILVHOR.BFP and THRUHOR.BFP includes PLANE.
+0x43cf60 loads horizon objects through 0x44ecd0. 0x446b0c calls 0x43dfc0,
+which advances the list at 0x4dc910 (stride 0xc8) by fixed increments.
+Race60FPS schedules this whole list independently at 30 Hz using dt.
+0x43dfca can substitute an empty count in EAX without writing 0x4dc908.
+The air counter counts scheduled nonempty list updates, not visible planes.
+The separate routine at 0x43f0c0 is unchanged. Check visually in Windows.
+
+Log=1 samples view zero's followed car (0x4d37a0) using the position
+calculation at 0x4274d4, base 0x4cd81c, stride 0x53c, offsets 0 and 8.
+Motion times are real milliseconds since the first valid sample, including
+pauses. Compare continuous segments of the same car only. This cannot
+identify wheel slip or input differences. Vehicle integration is unchanged.
