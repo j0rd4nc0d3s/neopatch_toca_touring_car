@@ -89,7 +89,7 @@ int main(void)
             for (pi = 0; pi < x->npatches; pi++) {
                 const TfPatch *p = &x->patches[pi];
                 CHECK(p->len >= 1 && p->len <= 16, "patch length 1..16");
-                CHECK(p->hook ? (p->repl == NULL && p->len >= 5) : (p->repl && memcmp(p->expect, p->repl, p->len) != 0),
+                CHECK(p->hook ? ((p->repl == NULL || p->va == 0x42db65) && p->len >= 5) : (p->repl && memcmp(p->expect, p->repl, p->len) != 0),
                       "byte patch changes something / hook displaces >= 5 bytes");
                 CHECK(p->va >= 0x401000 && p->va + p->len <= 0x4abdbc, "patch lies inside .text of 1.1a");
                 for (pj = pi + 1; pj < x->npatches; pj++) {
@@ -347,9 +347,31 @@ int main(void)
             count++;
             CHECK(p->group && !strcmp(p->group, "race60"), "race patches share a group");
             CHECK((p->va == 0x44fdc0 && p->len == 4 && p->expect[3] == 2 && p->repl[3] == 1) ||
-                  (p->va == 0x412b96 && p->hook), "only race numerator and reciprocal guard");
+                  (p->va == 0x412b96 && p->hook) ||
+                  (p->va == 0x421e6d && p->hook == race_flags) ||
+                  (p->va == 0x42db65 && p->hook == race_wiper && p->len == 5 && p->repl &&
+                   !memcmp(p->repl, "\x90\x90\x90\x90\x90", 5)), "race timing and animation sites");
         }
-        CHECK(count == 2, "both race patches present");
+        CHECK(count == 4, "race patches present");
+        CHECK(race_far(0x451bed, 0x4000, 250<<16, 3) == 750<<16 &&
+              race_far(0x451bed, 0x4000, 150<<16, 3) == 450<<16, "3x track projection");
+        CHECK(race_far(0x451bed, 0x4000, 250<<16, 0) == 250<<16 &&
+              race_far(0x451bed, 0x4000, 250<<16, 2) == 250<<16 &&
+              race_far(0x468469, 0x4000, 200<<16, 3) == 200<<16, "off, unknown and menu unchanged");
+        for (int fps = 30; fps <= 60; fps += 15) {
+            unsigned phase = 0, advances = 0;
+            for (int i = 0; i < fps * 10; i++)
+                advances += race_animation_due(&phase, (25 << 16) / fps);
+            CHECK(advances >= 299 && advances <= 300, "30 animation ticks/s at 30, 45 and 60 FPS");
+            CHECK(!race_animation_due(&phase, 0) && !race_animation_due(&phase, -1), "no advance on pause");
+            CHECK(race_animation_due(&phase, 98304) && !race_animation_due(&phase, 3), "no burst after stall");
+        }
+        {
+            unsigned phase = 0, advances = 0;
+            for (int i = 0; i < 300; i++)
+                advances += race_animation_due(&phase, i % 2 ? 54614 : 54612);
+            CHECK(advances >= 299, "preserve fractional phase across 30 FPS jitter");
+        }
         CHECK(race_safe_dt(-1) == 3 && race_safe_dt(0) == 3 && race_safe_dt(2) == 3,
               "signed 2^32 / dt fits even on zero delta");
         CHECK(race_safe_dt(54613) == 54613 && race_safe_dt(27306) == 27306 &&
@@ -369,11 +391,11 @@ int main(void)
         CHECK(!race_tick(&win, 120100, 60000) && !win.frames, "pause resets measurement");
         for (int i = 1; i < 30; i++) race_tick(&win, 120100+i*2000, 60000);
         CHECK(race_tick(&win, 180100, 60000) && win.frames == 30, "resume at 30");
-        CHECK(race_far(0x451bed, 0x4000, 250<<16) == 625<<16, "2.5x race far plane");
-        CHECK(race_far(0x468469, 0x4000, 200<<16) == 200<<16 &&
-              race_far(0x45f141, 0x4000, 2000<<16) == 2000<<16, "menu and long-range pass unchanged");
-        CHECK(race_far(0x451bed, 0x4000, 0) == 0 && race_far(0x451bed, 0x4000, INT32_MAX) == INT32_MAX &&
-              race_far(0x451bed, 0x4000, 625<<16) == 625<<16, "reject invalid or already extended ranges");
+        CHECK(race_far(0x451bed, 0x4000, 250<<16, 1) == 625<<16, "2.5x race far plane");
+        CHECK(race_far(0x468469, 0x4000, 200<<16, 1) == 200<<16 &&
+              race_far(0x45f141, 0x4000, 2000<<16, 1) == 2000<<16, "menu and long-range pass unchanged");
+        CHECK(race_far(0x451bed, 0x4000, 0, 1) == 0 && race_far(0x451bed, 0x4000, INT32_MAX, 1) == INT32_MAX &&
+              race_far(0x451bed, 0x4000, 625<<16, 1) == 625<<16, "reject invalid or already extended ranges");
     }
 
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");

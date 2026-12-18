@@ -1,4 +1,4 @@
-# Fase 3 · Prueba de carrera en Windows
+# Fase 3 · Prueba 3 en Windows
 
 Guarda una copia de dinput.dll y toca_fix.ini fuera del directorio del juego.
 Copia la DLL de prueba junto a tourcars.exe 1.1a. Los INI del ZIP suponen
@@ -16,13 +16,19 @@ antes de arrancar la siguiente. El juego sobrescribe el registro.
 | A | 0 | 0 | Referencia a 30 FPS |
 | B | 1 | 0 | Comprobar cadencia y velocidad |
 | C | 0 | 1 | Comparar el horizonte con A |
+| D | 1 | 1 | Comprobar banderas y limpiaparabrisas a 60 FPS y ×2,5 |
+| E | 0 | 3 | Comparar ×3 con C a 30 FPS |
+| F | 1 | 3 | Comparar ×3 con D a 60 FPS |
 
-En A y B mantén el acelerador desde la salida en la misma recta. Compara velocidad
-y posición al mismo tiempo del cronómetro, semáforo, rivales, audio y repeticiones.
-Comprueba el contador de FPS si ya lo tienes disponible. Una segunda prueba con
-pausa y reanudación permite comprobar que el tiempo se recupera. Si el coche
-o el reloj se aceleran, vuelve a A. En A y C captura el mismo punto de la pista
-con referencias lejanas y comprueba la niebla y el retrovisor.
+Empieza por D con lluvia y cámara interior. Compara con C en la misma recta.
+Cuenta los barridos del limpiaparabrisas en diez segundos y comprueba las banderas.
+Si notas físicas aceleradas, indica en qué momento y si afecta al coche, a los rivales
+o al cronómetro. Usa la misma marcha y el mismo punto de salida en ambas pasadas.
 
-Devuelve los tres registros y las dos capturas con los ajustes utilizados.
-El ZIP no instala nada. Para deshacer la prueba restaura la DLL y el INI anteriores.
+Después prueba F frente a D para aislar la distancia. Comprueba los objetos lejanos,
+la niebla, el retrovisor y los posibles tirones. E permite hacer la misma comparación
+con C a 30 FPS. A y B siguen disponibles como referencia con distancia original.
+
+Guarda los registros de las pasadas realizadas y, si puedes, capturas desde el mismo
+punto con ×2,5 y ×3. El ZIP no instala nada. Para deshacer la prueba restaura la DLL
+y el INI anteriores.

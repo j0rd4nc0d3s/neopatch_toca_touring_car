@@ -4,13 +4,17 @@
 
 typedef struct {
     int64_t start, last, total;
-    unsigned frames, steps, submits;
+    unsigned frames, steps, submits, animation_ticks;
 } RaceWindow;
 int race_tick(RaceWindow *w, int64_t now, int64_t hz);
 void race_count_step(RaceWindow *w, int32_t dt);
 void race_update(TfRegs *r);
 int32_t race_safe_dt(int32_t dt);
-int32_t race_far(uint32_t ret, int32_t near_z, int32_t far_z);
+int32_t race_far(uint32_t ret, int32_t near_z, int32_t far_z, unsigned mode);
+void race_set_distance(unsigned mode);
+int race_animation_due(unsigned *phase, int32_t dt);
+void race_flags(TfRegs *r);
+void race_wiper(TfRegs *r);
 void race_guard_dt(TfRegs *r);
 void race_projection(TfRegs *r);
 void race_present(TfRegs *r);

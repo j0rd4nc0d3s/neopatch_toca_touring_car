@@ -136,3 +136,25 @@ CMDISCO is rejected unconditionally. Config +4 equal to 1 allows only
 the check except for CMDISCO. Indices 14,20,21 trigger additional writes
 after the toggle. Do not treat them as independent switches. This is a
 static inventory. Activation, reversal and persistence still need game tests.
+
+## Phase 3 · Flags, wipers and distance trial 3
+
+Windows comparison C/D at 2.5x showed fast flags and wipers at 60 FPS only.
+The track archive's twelfth record is FLAGS.C3D (Brands Hatch). 0x44d72f
+initialises 0x50-byte objects at 0x4d2b20 via 0x45b880. The flag count
+is at 0x4f2a5c and 0x45b8c0 changes the animation index modulo 3 every
+four calls. At 0x421e6d, set ECX to zero on skipped animation ticks.
+The displaced LEA and CMP then take the normal empty-loop path (EBP=0).
+
+The dashboard archive contains the wiper model. 0x42db50 updates its
+angle (0x4d5360), velocity (+2), direction/state (0x4d5378) and timer
+(0x4d5370). 0x460d08 consumes the orientation. The only call, 0x421ed0,
+follows the flag loop. At 0x42db65 the hook supplies the state load in
+EAX, or idle state 0 on skipped ticks. Five NOPs in the stub prevent
+the original load overwriting EAX. No persistent state is cleared.
+
+Both use the same accumulator, 30/25 times the game's Q16.16 step, with
+at most one advance per call. Log field anim counts scheduled ticks in
+this path only when Race60FPS is enabled. No change to vehicle integration.
+DrawDistance=1 keeps 2.5x. DrawDistance=3 scales the same stack argument
+by 3, at most 750 units. Visible extent and frame cost need testing.

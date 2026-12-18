@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "patchtab.h"
+#include "race.h"
 #include "sha256.h"
 
 #define LOG_NAME      "toca_portio.log"
@@ -531,7 +532,7 @@ static void apply_patches(const char *exe_path, const char *ini_path)
             if (p->group) tf_fail_group(b, d, p->group); else d[i] = TF_DO_SKIP_GROUP;
             continue;
         }
-        tf_build_stub(stubs[i], (uint32_t)(uintptr_t)stubs[i], p->va, p->expect, p->len,
+        tf_build_stub(stubs[i], (uint32_t)(uintptr_t)stubs[i], p->va, p->repl ? p->repl : p->expect, p->len,
                       (uint32_t)(uintptr_t)p->hook);
     }
     if (g_stub_page && !stub_seal()) {
@@ -682,6 +683,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
               g_opt_log, g_opt_discless, exe, g_imgbase, GetCommandLineA());
         AddVectoredExceptionHandler(1, veh);
         SetUnhandledExceptionFilter(crash_filter);
+        race_set_distance(GetPrivateProfileIntA("toca-fix", "DrawDistance", 0, ini));
         apply_patches(exe, ini);
 
         /* The file/drive hooks are only needed for logging or disc-less mode. */

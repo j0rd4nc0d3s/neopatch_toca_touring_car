@@ -44,6 +44,9 @@ static const uint8_t ws_hud_e[7]  = {0x5f, 0x5e, 0x5d, 0x5b, 0x83, 0xc4, 0x10}; 
 /* The race sets 2/(30+30) seconds. The menu has a separate setup at 0x46371a. */
 static const uint8_t race30_e[4] = {0xc6, 0x45, 0xc4, 0x02};
 static const uint8_t race60_r[4] = {0xc6, 0x45, 0xc4, 0x01};
+static const uint8_t flags_e[5] = {0x8d, 0x41, 0xff, 0x3b, 0xc5}; /* lea eax,[ecx-1]; cmp eax,ebp */
+static const uint8_t wiper_e[5] = {0xa1, 0x78, 0x53, 0x4d, 0x00}; /* mov eax,[0x4d5378] */
+static const uint8_t wiper_r[5] = {0x90, 0x90, 0x90, 0x90, 0x90}; /* hook supplies eax */
 static const uint8_t dt_e[5] = {0xb8, 0x00, 0x00, 0x01, 0x00};
 static const uint8_t projection_e[9] = {0x55, 0x8b, 0xec, 0x81, 0xec, 0xa8, 0x00, 0x00, 0x00};
 static const uint8_t update_e[6] = {0x8b, 0x0d, 0x60, 0x06, 0x4b, 0x00};
@@ -53,6 +56,8 @@ static const TfPatch patches_1_1a[] = {
     {"nocd-argcmp", "DisclessMode", 0x468812, 5, nocd_expect, nocd_repl, NULL, NULL},
     {"race-limit", "Race60FPS", 0x44fdc0, 4, race30_e, race60_r, "race60", NULL},
     {"race-dt", "Race60FPS", 0x412b96, 5, dt_e, NULL, "race60", race_guard_dt},
+    {"race-flags", "Race60FPS", 0x421e6d, 5, flags_e, NULL, "race60", race_flags},
+    {"race-wiper", "Race60FPS", 0x42db65, 5, wiper_e, wiper_r, "race60", race_wiper},
     {"race-far", "DrawDistance", 0x48f609, 9, projection_e, NULL, "distance", race_projection},
     {"race-update", "Log", 0x44a322, 6, update_e, NULL, "race-log", race_update},
     {"race-submit", "Log", 0x48269e, 6, frame_e, NULL, "race-log", race_present},
