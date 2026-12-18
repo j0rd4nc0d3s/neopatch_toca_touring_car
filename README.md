@@ -79,9 +79,9 @@ Close the game and edit `toca_fix.ini` next to `tourcars.exe`. Use one line per 
 
 **Maximum distance is ×3.** Use only the codes in the table. `DrawDistance=2` keeps the original distance. For ×2.5 enter `DrawDistance=1`. Fractional values are unsupported. Visible range also depends on the circuit and weather. For all other options use `0` for off and `1` for on.
 
-### Race profile J (phase 3, after v1.1.0)
+### Race profile J (v1.2.0)
 
-With the phase 3 DLL and the 1.1a executable, select High graphics quality. Add or update these five lines under `[toca-fix]`. Keep your existing `DisclessMode` and `Widescreen` settings. Use `Log=0` for normal play.
+With the v1.2.0 DLL and the 1.1a executable, select High graphics quality. Add or update these five lines under `[toca-fix]`. Keep your existing `DisclessMode` and `Widescreen` settings. Use `Log=0` for normal play.
 
 ```ini
 Race60FPS=1

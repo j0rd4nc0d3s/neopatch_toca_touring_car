@@ -79,9 +79,9 @@ Edita `toca_fix.ini` junto a `tourcars.exe` con el juego cerrado. Usa una línea
 
 **El máximo de distancia es ×3.** Usa solo los códigos de la tabla. `DrawDistance=2` conserva la distancia original. Para ×2,5 escribe `DrawDistance=1`. No se admiten decimales. El alcance visible también depende del circuito y del clima. En los demás ajustes usa `0` para desactivar y `1` para activar.
 
-### Perfil de carrera J (fase 3, posterior a v1.1.0)
+### Perfil de carrera J (v1.2.0)
 
-Con la DLL de la fase 3 y el ejecutable 1.1a, selecciona calidad Alta. Añade o actualiza estas cinco líneas dentro de `[toca-fix]`. Conserva tus valores de `DisclessMode` y `Widescreen`. Para jugar normalmente basta con `Log=0`.
+Con la DLL de la v1.2.0 y el ejecutable 1.1a, selecciona calidad Alta. Añade o actualiza estas cinco líneas dentro de `[toca-fix]`. Conserva tus valores de `DisclessMode` y `Widescreen`. Para jugar normalmente basta con `Log=0`.
 
 ```ini
 Race60FPS=1
