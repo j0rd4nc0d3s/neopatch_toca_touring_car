@@ -1,6 +1,6 @@
-# Fase 3 · Diseño pendiente de aprobación
+# Fase 3 · Diseño aprobado el 18 de diciembre de 2026
 
-La fase empieza tras cerrar el panorámico y aprobar el diseño y el plan. Tres opciones independientes en
+Tres opciones independientes en
 `[toca-fix]`, desactivadas por defecto. Cada una tendrá su propio grupo de parches en memoria para el SHA-256
 de 1.1a. Validar todos los bytes del grupo antes de escribir. Usar el proxy y las rutinas existentes de
 generación de stubs RW → RX. Conservar la compatibilidad con 4:3, 16:9 y dgVoodoo2.

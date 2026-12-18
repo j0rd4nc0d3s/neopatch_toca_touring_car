@@ -90,3 +90,163 @@ The game truncates the signed division towards zero (e.g. 0x41b41e..0x41b429). R
   The compact variant (0x45051d..0x450541, width 184 and a 1x1 arm) is left alone.
 - Removed the temporary queue, copy, stretch and glyph probes. With Log=1 the layout logs the
   resulting positions. Save toca_portio.log before relaunching with logging enabled (CREATE_ALWAYS).
+
+## Phase 3 · Race timing on 1.1a
+
+- 0x44fdc0..0x44fddc passes 2 and 30+30 to 0x469f10. That routine stores
+  floor(QPC frequency × numerator / denominator) at 0x52ec90. The race patch
+  changes only the numerator to 1. Menu setup at 0x46371a still passes 2 and 60.
+- 0x412a80 stores frequency / 25 at 0x4be148. Race calls 0x412ab0 then
+  0x469f9b at 0x44a511/0x44a516. The timer computes a Q16.16 step at 0x4ad080
+  and a reciprocal at 0x4ad084. For signed IDIV at 0x412ba9 the smallest safe
+  positive divisor is 3. Guard only this lower bound at 0x412b96 with Race60FPS.
+  Keep the game's first step, split steps above 1.5 units and cap at 3 units.
+- Log=1 samples up to 120 one-second windows. At limiter entry count only
+  return 0x44a51b. Count race display calls to 0x48269e returning to 0x41fa1b
+  or 0x45ff95. Count simulation dispatches at 0x44a322, including extra calls
+  via 0x41fa11 and 0x45ff8b. These counts do not measure unique displayed images.
+  Exclude gaps >= 500 ms. Compare sum_dt_q16 / 65536 per elapsed second
+  during steady driving (nominally 25). Matching sums alone cannot prove
+  trajectories, collision response or AI agree. XBOOSTME can double dt.
+
+## Phase 3 · Projection experiment
+
+0x48f609 takes six stack arguments. The second is the near plane and the fourth
+feeds the depth terms at 0x48f615 and range calculations at 0x48f909/0x48f976.
+The eight calls at 0x423379, 0x447fdc, 0x448313, 0x448840, 0x44e837, 0x451059,
+0x451be8 and 0x45f281 pass 0x4f2938 as the fourth argument. DrawDistance=1
+scales its stack copy by 5/2 for near=0.25 and far in [100,250] only. Excludes
+0x468464 and the two 2000-unit passes at 0x45f13c/0x45f205. The separate
+projection at 0x48f825 still uses 2000. Verify visible range, fog, object
+selection and performance on Windows before calling this a 2.5x visual gain.
+
+## Phase 3 · Cheat inventory
+
+0x4773af checks 22 entries in 0x4b9728 via 0x4759c0. 0x477419 filters
+by mode before 0x476e48 toggles a dword at config + 0x48 + 4 * index.
+Indices in order, starting at zero:
+
+- 0–5 CMMICRO, CMCHUN, CMSTARS, CMTOON, CMMAYHEM, CMLOGRAV
+- 6–11 CMRAINUP, CMCATDOG, CMNOHITS, CMUPSIDE, CMHANDY, CODIES
+- 12–17 CMDISCO, CMFOLLOW, CMLOCK, GONGOGO, CMCOPTER, XBOOSTME
+- 18–21 JHAMMO, CMIMPOSS, CMGARAGE, PATSCREEM
+
+CMDISCO is rejected unconditionally. Config +4 equal to 1 allows only
+0,1,10,19 and equal to 3 allows only 0,1,10,15,18. The other modes pass
+the check except for CMDISCO. Indices 14,20,21 trigger additional writes
+after the toggle. Do not treat them as independent switches. This is a
+static inventory. Activation, reversal and persistence still need game tests.
+
+## Phase 3 · Flags, wipers and distance trial 3
+
+Windows comparison C/D at 2.5x showed fast flags and wipers at 60 FPS only.
+The track archive's twelfth record is FLAGS.C3D (Brands Hatch). 0x44d72f
+initialises 0x50-byte objects at 0x4d2b20 via 0x45b880. The flag count
+is at 0x4f2a5c and 0x45b8c0 changes the animation index modulo 3 every
+four calls. At 0x421e6d, set ECX to zero on skipped animation ticks.
+The displaced LEA and CMP then take the normal empty-loop path (EBP=0).
+
+The dashboard archive contains the wiper model. 0x42db50 updates its
+angle (0x4d5360), velocity (+2), direction/state (0x4d5378) and timer
+(0x4d5370). 0x460d08 consumes the orientation. The only call, 0x421ed0,
+follows the flag loop. At 0x42db65 the hook supplies the state load in
+EAX, or idle state 0 on skipped ticks. Five NOPs in the stub prevent
+the original load overwriting EAX. No persistent state is cleared.
+
+Both use the same accumulator, 30/25 times the game's Q16.16 step, with
+at most one advance per call. Log field anim counts scheduled ticks in
+this path only when Race60FPS is enabled. No change to vehicle integration.
+DrawDistance=1 keeps 2.5x. DrawDistance=3 scales the same stack argument
+by 3, at most 750 units. Visible extent and frame cost need testing.
+
+## Phase 3 · Opponent detail and horizon trial 4
+
+The Windows E/F runs confirmed normal flags and wipers. Over complete
+windows, submissions rose from 30.02/s to 60.03/s while accumulated dt
+stayed near 25.01 units/s. Both runs set the far plane to 750 instead of
+250. Neither that argument nor elapsed simulation time establishes how
+far models remain detailed or how the car responds off track.
+
+0x427648 calls 0x423ff0 for horizontal squared distance (axis limit 80).
+0x427656 exempts the followed car from the distance switch. Comparisons
+at 0x427687 and 0x4276e9 use 0x4f293c and 0x4f295c. OpponentDetail=1
+changes both Q16.16 operands before each square in preset 3 at 0x452477
+and 0x45248c, from 20/40 to 40/80. The original demotion loops at
+0x4277a9 and 0x427872 still enforce the high/medium budgets of 4/5.
+Log field lod2 reports the squared thresholds (400,1600 or 1600,6400).
+
+The first horizon record in SILVHOR.BFP and THRUHOR.BFP includes PLANE.
+0x43cf60 loads horizon objects through 0x44ecd0. 0x446b0c calls 0x43dfc0,
+which advances the list at 0x4dc910 (stride 0xc8) by fixed increments.
+Race60FPS schedules this whole list independently at 30 Hz using dt.
+0x43dfca can substitute an empty count in EAX without writing 0x4dc908.
+The air counter counts scheduled nonempty list updates, not visible planes.
+The separate routine at 0x43f0c0 is unchanged. Check visually in Windows.
+
+Log=1 samples view zero's followed car (0x4d37a0) using the position
+calculation at 0x4274d4, base 0x4cd81c, stride 0x53c, offsets 0 and 8.
+Motion times are real milliseconds since the first valid sample, including
+pauses. Compare continuous segments of the same car only. This cannot
+identify wheel slip or input differences. Vehicle integration is unchanged.
+
+### Trial H · Windows feedback, 2026-12-19
+
+At 60 FPS the aircraft now looks correct. The tester accepted the 3x
+distance and reported a clear improvement in opponent detail. The INI
+comparison disabled both features together. Keep the existing model
+budgets for this baseline. The tester also used 16x anisotropic filtering
+in dgVoodoo2, an external setting.
+
+Rain may look slightly faster than at 30 FPS. This observation alone
+does not establish a difference in wet handling. A controlled G/H
+comparison of the same off-track manoeuvre remains open.
+
+The tester saw no persistent mirror. The 1.1a control labels include
+CAMARA TRASERA and REAR CAMERA (file offsets 0xb2d4c and 0xb2d84),
+separate from CHANGE CAMERA. These labels do not establish a permanent
+mirror or a default key binding.
+
+## Phase 3 · Trial 5
+
+The user confirmed both camera controls in Windows. No camera changes.
+
+OpponentGrid=1 changes only the two byte stores in preset 3 at 0x4524a1
+and 0x4524a8 (4/5 to 16/16). The selection loop fills the high and
+medium lists at EBP-0x108 and EBP-0x148 before checking either limit.
+Each has 16 dword slots. The limits only control subsequent demotions,
+so raising them does not increase the length of the initial lists.
+The followed car takes a separate branch. Log field high_peak is the
+maximum pre-demotion high count per window, sampled at 0x4277a9.
+A value above four with caps=16,16 exercises the additional high budget.
+This is not a count of cars visible on screen. Check frame cost on a full grid.
+
+0x462000 sets up the first precipitation path. The default Y increment
+at 0x4622b7 is -0x9999. Config +0x60 reverses the sign and +0x5c reduces
+the magnitude. 0x461afa loads that increment into ECX, then 0x461b1a
+stores the composite Y step. 0x446d5e calls 0x4623b0, which adds the
+step to particle Y at 0x4626b1 without applying dt. RainTiming=1
+scales only the ordinary -0x9999 load by min(1, dt * 30/25) in Q16.16.
+The same step contributes to the streak endpoint at 0x462643, so
+check streak length too. The alternate 0x462d20 path uses other values. No vehicle changes.
+At 0x462670 rain_calls counts nonempty passes and rain_dy sums their
+vertical increments, once per pass. Compare totals per real second in
+single player. These are not measurements of individual drops on screen.
+
+0x48f909 derives a band from (far + 150)/64, rounded to the nearest
+integer. 0x48f971 passes band-1 and band to 0x47e6f0, preserving the
+first two thresholds (2 and 3). The last two change from 5,6 to 13,14
+for far 250 versus 750. 0x47d916 classifies by squared distance and
+0x489f7a skips classes >=3 in one draw pass. Log field bands samples
+the last two globals, which can reflect other projection passes.
+This does not identify a separate tree or grandstand model switch.
+0x451adf tests 0x4f2978 before forcing 10/100. The third argument
+from 0x4af5c4 is not read at EBP+0x10 in 0x48f609. No independent
+fog adjustment or additional scenery patch in this trial.
+
+### Trial J · Windows feedback
+
+The tester reported that the combined graphics settings worked well and
+confirmed both existing camera controls. No camera issue was reported.
+No trial J log or controlled wet-skid comparison was available for review.
+Keep J as the visual reference. The README uses its five race settings
+and leaves logging, disc mode and widescreen to the user.

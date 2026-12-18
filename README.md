@@ -25,7 +25,7 @@ Windows 95/98 let programs talk to the graphics card directly with the processor
 |---|---|
 | `dinput.dll` | A small library placed next to `tourcars.exe`. The game loads it (it asks for `dinput.dll`) and it emulates those forbidden instructions, so the game no longer crashes. It passes everything else to the real Windows DirectInput. On a recognised `tourcars.exe` build (checked by SHA-256) it can also apply small, byte-checked in-memory patches, each one switched by an option in `toca_fix.ini`. |
 | `Install-TocaFix.bat` / `.ps1` | A guided installer. It finds the game, copies the files that are missing from your CD/ISO, runs the 1.1a patch that you provide, installs `dinput.dll` and `toca_fix.ini`, and creates a shortcut with the game's icon. |
-| `toca_fix.ini` | Two optional settings next to the game (see [Options](#options-toca_fixini)). Both are **off by default**. |
+| `toca_fix.ini` | [Options and supported values](#options-toca_fixini). All options default to off. |
 | `selftest\portio_test.exe` | A self-test that checks on your PC that the emulation works. It does not need the game. |
 
 ## What you need
@@ -64,16 +64,34 @@ Want to see what would happen first? Run it from a terminal with `-DryRun`: it s
 
 ## Options (`toca_fix.ini`)
 
-The file sits next to `tourcars.exe`. The installer creates it; the zip also has an example.
+Close the game and edit `toca_fix.ini` next to `tourcars.exe`. Use one line per option under `[toca-fix]`. Missing options default to `0`. Back up the file before reinstalling. If the installer regenerates it, you will need to add the race settings again.
+
+| Option | Supported values | Effect |
+| --- | --- | --- |
+| `Log` | `0` / `1` | Diagnostics off or on. Each launch with logging enabled overwrites `toca_portio.log`. |
+| `DisclessMode` | `0` / `1` | Play with or without the CD. See the shortcut requirements below. |
+| `Widescreen` | `0` / `1` | At High resolution, 640×480 or 854×480. |
+| `Race60FPS` | `0` / `1` | Target 30 or 60 FPS during races. |
+| `DrawDistance` | `0`, `1`, `3` | Original distance (×1), ×2.5 or ×3, respectively. |
+| `OpponentDetail` | `0` / `1` | On High, opponents switch models at 20 and 40 game units or at 40 and 80. |
+| `OpponentGrid` | `0` / `1` | On High, simultaneous high and medium detail limits rise from 4 and 5 to 16 per level. Distance still determines the model. |
+| `RainTiming` | `0` / `1` | Original or time-adjusted fall speed for normal rain. Recommended at 60 FPS. |
+
+**Maximum distance is ×3.** Use only the codes in the table. `DrawDistance=2` keeps the original distance. For ×2.5 enter `DrawDistance=1`. Fractional values are unsupported. Visible range also depends on the circuit and weather. For all other options use `0` for off and `1` for on.
+
+### Race profile J (v1.2.0)
+
+With the v1.2.0 DLL and the 1.1a executable, select High graphics quality. Add or update these five lines under `[toca-fix]`. Keep your existing `DisclessMode` and `Widescreen` settings. Use `Log=0` for normal play.
 
 ```ini
-[toca-fix]
-Log=0            ; 1 = write toca_portio.log / toca_portio_summary.log / toca_files.log (diagnostics)
-DisclessMode=0   ; 1 = play from the game folder without the CD
-Widescreen=0     ; 1 = 16:9 widescreen (see below)
+Race60FPS=1
+DrawDistance=3
+OpponentDetail=1
+OpponentGrid=1
+RainTiming=1
 ```
 
-Every option is `0` (off) when the file is missing or the option is not written.
+Profile J was visually checked on Windows. If the starting grid stutters, try `OpponentGrid=0` first. For the original timing, set both `Race60FPS=0` and `RainTiming=0`. Wet skids at 30 and 60 FPS have yet to be compared under controlled conditions.
 
 ### Play without the disc (`DisclessMode`, optional)
 

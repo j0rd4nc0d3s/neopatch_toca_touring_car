@@ -8,6 +8,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
+### English
+
+- Optional 60 FPS race target, time-adjusted rain, ×2.5 or ×3 draw distance and two independent opponent detail settings for the High preset. Flags, wipers and horizon animations follow elapsed race time at 60 FPS.
+- All five options default to off. See the README for the supported INI values and profile J, tested visually on Windows with TOCA 1.1a. Wet handling at 30 and 60 FPS has yet to be compared under controlled conditions.
+
+### Español
+
+- Objetivo opcional de 60 FPS en carrera, lluvia ajustada al tiempo, distancia ×2,5 o ×3 y dos ajustes independientes de detalle de rivales en calidad Alta. A 60 FPS las banderas, el limpiaparabrisas y las animaciones del horizonte siguen el tiempo de carrera.
+- Las cinco opciones están desactivadas por defecto. El README incluye los valores admitidos del INI y el perfil J, probado visualmente en Windows con TOCA 1.1a. Queda pendiente comparar la conducción en mojado a 30 y 60 FPS en condiciones controladas.
+
 ## [1.1.0] - 2026-12-18
 
 ### English
@@ -72,6 +84,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Los vídeos Indeo IV41 no se reproducen, salvo la intro de Codemasters.
 - El paso del parche y el arranque del juego desde una instalación limpia aún no se han probado de extremo a extremo.
 
-[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/releases/tag/v1.0.0

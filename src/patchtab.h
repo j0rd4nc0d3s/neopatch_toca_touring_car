@@ -19,10 +19,10 @@ typedef struct {
     uint32_t       va;       /* virtual address in the exe (image base 0x400000, no relocations) */
     uint8_t        len;      /* length of expect and repl */
     const uint8_t *expect;   /* bytes that must be there */
-    const uint8_t *repl;     /* bytes written instead (NULL for a hook) */
+    const uint8_t *repl;     /* byte patch, or optional instructions to replay instead of expect in a hook */
     const char    *group;    /* all-or-nothing group: applied only if every member matches (NULL = standalone) */
-    TfHookFn       hook;     /* NULL = byte patch. Else the len >= 5 expected bytes are whole, position-independent
-                              * instructions: they move into a stub that calls hook first, and the site jumps there. */
+    TfHookFn       hook;     /* NULL = byte patch. For a hook, len >= 5 covers whole instructions. After the C hook
+                              * the stub runs repl (default expect), which must be position-independent. */
 } TfPatch;
 
 typedef struct {

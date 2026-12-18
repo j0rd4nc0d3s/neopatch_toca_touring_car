@@ -9,6 +9,7 @@
 #include "../src/sha256.h"
 #include "../src/patchtab.h"
 #include "../src/widescreen.h"
+#include "../src/race.h"
 
 static int g_fail;
 #define CHECK(cond, msg) do { if (cond) printf("  PASS  %s\n", msg); \
@@ -88,7 +89,7 @@ int main(void)
             for (pi = 0; pi < x->npatches; pi++) {
                 const TfPatch *p = &x->patches[pi];
                 CHECK(p->len >= 1 && p->len <= 16, "patch length 1..16");
-                CHECK(p->hook ? (p->repl == NULL && p->len >= 5) : (p->repl && memcmp(p->expect, p->repl, p->len) != 0),
+                CHECK(p->hook ? ((p->repl == NULL || p->va == 0x42db65 || p->va == 0x461afa) && p->len >= 5) : (p->repl && memcmp(p->expect, p->repl, p->len) != 0),
                       "byte patch changes something / hook displaces >= 5 bytes");
                 CHECK(p->va >= 0x401000 && p->va + p->len <= 0x4abdbc, "patch lies inside .text of 1.1a");
                 for (pj = pi + 1; pj < x->npatches; pj++) {
@@ -334,6 +335,116 @@ int main(void)
             CHECK(ws_enum_keep(640, 480, 32, &seen) == 0 && ws_enum_keep(640, 480, 0, &seen) == 0,
                   "enum filter: other bit depths are left to the game (dropped here)");
         }
+    }
+
+    {
+        const TfBuild *b = &tf_builds[0];
+        unsigned sites = 0;
+        for (size_t i = 0; i < b->npatches; i++) {
+            const TfPatch *p = &b->patches[i];
+            if (!strcmp(p->ini_key, "OpponentGrid")) {
+                int high = p->va == 0x4524a1;
+                CHECK((high || p->va == 0x4524a8) && !p->hook && p->group &&
+                      !strcmp(p->group, "opponent-grid") && p->len == 7 &&
+                      p->expect[6] == (high ? 4 : 5) && p->repl &&
+                      !memcmp(p->expect, p->repl, 6) && p->repl[6] == 16,
+                      "High preset changes only the demotion limits");
+                sites |= high ? 1 : 2;
+            }
+            if (p->va == 0x461afa && p->hook == race_rain && !strcmp(p->ini_key, "RainTiming") &&
+                p->len == 6 && p->repl && !memcmp(p->repl, "\x90\x90\x90\x90\x90\x90", 6)) sites |= 4;
+            if (!strcmp(p->ini_key, "Log") && !p->repl) {
+                if (p->va == 0x462670 && p->hook == race_log_rain) sites |= 8;
+                if (p->va == 0x4277a9 && p->hook == race_log_grid) sites |= 16;
+            }
+        }
+        CHECK(sites == 31, "independent grid, rain and diagnostic sites");
+        CHECK(race_rain_step(-0x9999, 27307) == -19661 &&
+              race_rain_step(-0x9999, 54613) == -0x9999, "rain follows 60 and 30 Hz steps");
+        CHECK(race_rain_step(-0x9999, 0) == 0 && race_rain_step(-0x9999, INT32_MAX) == -0x9999 &&
+              race_rain_step(0x9999, 27307) == 0x9999 && race_rain_step(-0x6666, 27307) == -0x6666,
+              "paused, stalled, reversed and alternate particles");
+    }
+    printf("[10] race timing and projection\n");
+    {
+        const TfBuild *b = &tf_builds[0];
+        unsigned count = 0, lod = 0;
+        for (size_t i = 0; i < b->npatches; i++) {
+            const TfPatch *p = &b->patches[i];
+            if (!strcmp(p->ini_key, "OpponentDetail")) {
+                unsigned d = p->va == 0x452477 ? 20 : 40;
+                uint8_t bytes[] = {0xb8,0,0,d,0,0xba,0,0,d,0};
+                CHECK(p->group && !strcmp(p->group, "opponent-detail") && !p->hook &&
+                      p->len == 10 && !memcmp(p->expect, bytes, 10), "original LOD operands");
+                bytes[3] = bytes[8] = 2*d;
+                CHECK(p->len == 10 && p->repl && !memcmp(p->repl, bytes, 10), "double both LOD operands");
+                lod |= p->va == 0x452477 ? 1 : p->va == 0x45248c ? 2 : 4;
+            }
+            if (strcmp(p->ini_key, "Race60FPS")) continue;
+            count++;
+            CHECK(p->group && !strcmp(p->group, "race60"), "race patches share a group");
+            CHECK((p->va == 0x44fdc0 && p->len == 4 && p->expect[3] == 2 && p->repl[3] == 1) ||
+                  (p->va == 0x412b96 && p->hook) ||
+                  (p->va == 0x43dfca && p->hook == race_air && p->len == 5 && !p->repl) ||
+                  (p->va == 0x421e6d && p->hook == race_flags) ||
+                  (p->va == 0x42db65 && p->hook == race_wiper && p->len == 5 && p->repl &&
+                   !memcmp(p->repl, "\x90\x90\x90\x90\x90", 5)), "race timing and animation sites");
+        }
+        CHECK(count == 5, "race patches present");
+        CHECK(lod == 3, "both opponent detail thresholds");
+        unsigned phase_air = 5u << 15, ticks = 0;
+        for (int i = 0; i < 60; i++) {
+            TfRegs r = {.eax = 3, .ecx = 123};
+            ticks += race_air_tick(&r, &phase_air, 27307);
+            CHECK(r.eax == (i % 2 ? 0u : 3u) && r.ecx == 123, "skip only the horizon loop");
+        }
+        CHECK(ticks == 30, "30 horizon updates per second");
+        CHECK(race_car_valid(0, 1) && race_car_valid(15, 16) &&
+              !race_car_valid(-1, 16) && !race_car_valid(16, 17) &&
+              !race_car_valid(1, 1) && !race_car_valid(0, 0), "camera car bounds");
+        CHECK(race_far(0x451bed, 0x4000, 250<<16, 3) == 750<<16 &&
+              race_far(0x451bed, 0x4000, 150<<16, 3) == 450<<16, "3x track projection");
+        CHECK(race_far(0x451bed, 0x4000, 250<<16, 0) == 250<<16 &&
+              race_far(0x451bed, 0x4000, 250<<16, 2) == 250<<16 &&
+              race_far(0x468469, 0x4000, 200<<16, 3) == 200<<16, "off, unknown and menu unchanged");
+        for (int fps = 30; fps <= 60; fps += 15) {
+            unsigned phase = 0, advances = 0;
+            for (int i = 0; i < fps * 10; i++)
+                advances += race_animation_due(&phase, (25 << 16) / fps);
+            CHECK(advances >= 299 && advances <= 300, "30 animation ticks/s at 30, 45 and 60 FPS");
+            CHECK(!race_animation_due(&phase, 0) && !race_animation_due(&phase, -1), "no advance on pause");
+            CHECK(race_animation_due(&phase, 98304) && !race_animation_due(&phase, 3), "no burst after stall");
+        }
+        {
+            unsigned phase = 0, advances = 0;
+            for (int i = 0; i < 300; i++)
+                advances += race_animation_due(&phase, i % 2 ? 54614 : 54612);
+            CHECK(advances >= 299, "preserve fractional phase across 30 FPS jitter");
+        }
+        CHECK(race_safe_dt(-1) == 3 && race_safe_dt(0) == 3 && race_safe_dt(2) == 3,
+              "signed 2^32 / dt fits even on zero delta");
+        CHECK(race_safe_dt(54613) == 54613 && race_safe_dt(27306) == 27306 &&
+              race_safe_dt(27307) == 27307 && race_safe_dt(98304) == 98304, "30/60, jitter and long frame unchanged");
+        RaceWindow win = {0};
+        race_count_step(&win, 50000);
+        race_count_step(&win, 50000);
+        CHECK(win.steps == 2 && win.total == 100000, "count both updates on slow frames");
+        CHECK(!race_tick(&win, 100, 60000), "first timing sample starts window");
+        for (int i = 1; i < 60; i++) {
+            race_count_step(&win, 27306);
+            race_tick(&win, 100+i*1000, 60000);
+        }
+        race_count_step(&win, 27306);
+        CHECK(race_tick(&win, 60100, 60000) && win.frames == 60 &&
+              win.total == 60*27306, "60 frame window counts steps over a second");
+        CHECK(!race_tick(&win, 120100, 60000) && !win.frames, "pause resets measurement");
+        for (int i = 1; i < 30; i++) race_tick(&win, 120100+i*2000, 60000);
+        CHECK(race_tick(&win, 180100, 60000) && win.frames == 30, "resume at 30");
+        CHECK(race_far(0x451bed, 0x4000, 250<<16, 1) == 625<<16, "2.5x race far plane");
+        CHECK(race_far(0x468469, 0x4000, 200<<16, 1) == 200<<16 &&
+              race_far(0x45f141, 0x4000, 2000<<16, 1) == 2000<<16, "menu and long-range pass unchanged");
+        CHECK(race_far(0x451bed, 0x4000, 0, 1) == 0 && race_far(0x451bed, 0x4000, INT32_MAX, 1) == INT32_MAX &&
+              race_far(0x451bed, 0x4000, 625<<16, 1) == 625<<16, "reject invalid or already extended ranges");
     }
 
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");
