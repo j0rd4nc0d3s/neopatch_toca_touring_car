@@ -35,6 +35,17 @@ int race_animation_due(unsigned *phase, int32_t dt)
     return 1;
 }
 
+/* Scale only the normal falling-rain increment. Keep the 30 Hz maximum
+ * after a stall and leave alternate weather and cheat values alone. */
+int32_t race_rain_step(int32_t step, int32_t dt)
+{
+    const int32_t period = 5 << 16;
+    if (step != -0x9999) return step;
+    if (dt <= 0) return 0;
+    if (dt > period / 6) return step;
+    return (int32_t)(((int64_t)step * dt * 6 - period / 2) / period);
+}
+
 int race_car_valid(int car, int count)
 {
     return car >= 0 && car < count && car < 16;
@@ -103,6 +114,28 @@ void race_projection(TfRegs *r)
 static RaceWindow window;
 static int advance_animation;
 
+void race_rain(TfRegs *r)
+{
+    /* Supply the displaced ECX load before the vector addition. */
+    r->ecx = (uint32_t)race_rain_step(*(const int32_t *)(uintptr_t)0x52bc44,
+                                      *(const int32_t *)(uintptr_t)0x4ad080);
+}
+
+void race_log_rain(TfRegs *r)
+{
+    (void)r;
+    if (*(const int32_t *)(uintptr_t)0x52bc4c <= 0) return;
+    window.rain_calls++;
+    window.rain_total += *(const int32_t *)(uintptr_t)0x52b68c;
+}
+
+void race_log_grid(TfRegs *r)
+{
+    /* Number selected before the original demotion loop. */
+    unsigned high = *(const uint32_t *)(uintptr_t)(r->ebp - 0x3c);
+    if (high <= 16 && high > window.high_peak) window.high_peak = high;
+}
+
 void race_air(TfRegs *r)
 {
     static unsigned phase = 5u << 15;
@@ -162,7 +195,7 @@ void race_sample(TfRegs *r)
     static LARGE_INTEGER freq;
     static unsigned lines;
     LARGE_INTEGER now;
-    char line[240];
+    char line[320];
     if (*(const uint32_t *)(uintptr_t)r->esp != 0x44a51b) {
         window = (RaceWindow){0};
         return;
@@ -171,16 +204,23 @@ void race_sample(TfRegs *r)
     if (!freq.QuadPart && !QueryPerformanceFrequency(&freq)) return;
     log_motion(now.QuadPart, freq.QuadPart);
     if (!race_tick(&window, now.QuadPart, freq.QuadPart)) return;
-    snprintf(line, sizeof line, "race ms=%lld frames=%u submits=%u steps=%u anim=%u sum_dt_q16=%lld limit_ticks=%u qpc_hz=%lld air=%u lod2=%u,%u\r\n",
+    snprintf(line, sizeof line, "race ms=%lld frames=%u submits=%u steps=%u anim=%u sum_dt_q16=%lld limit_ticks=%u qpc_hz=%lld air=%u lod2=%u,%u caps=%u,%u high_peak=%u rain_calls=%u rain_dy=%lld bands=%u,%u\r\n",
              (now.QuadPart - window.start) * 1000 / freq.QuadPart, window.frames, window.submits, window.steps, window.animation_ticks,
              (long long)window.total, (unsigned)*(const uint32_t *)(uintptr_t)0x52ec90, freq.QuadPart,
              window.air_ticks, (unsigned)*(const uint32_t *)(uintptr_t)0x4f293c >> 16,
-             (unsigned)*(const uint32_t *)(uintptr_t)0x4f295c >> 16);
+             (unsigned)*(const uint32_t *)(uintptr_t)0x4f295c >> 16,
+             (unsigned)*(const uint8_t *)(uintptr_t)0x4f297c, (unsigned)*(const uint8_t *)(uintptr_t)0x4f299c,
+             window.high_peak, window.rain_calls, (long long)window.rain_total,
+             (unsigned)*(const uint32_t *)(uintptr_t)0x4b99ac >> 16,
+             (unsigned)*(const uint32_t *)(uintptr_t)0x4b99b0 >> 16);
     tf_log_str(line);
     lines++;
     window = (RaceWindow){.start = now.QuadPart, .last = now.QuadPart};
 }
 #else
+void race_rain(TfRegs *r) { (void)r; }
+void race_log_grid(TfRegs *r) { (void)r; }
+void race_log_rain(TfRegs *r) { (void)r; }
 void race_air(TfRegs *r) { (void)r; }
 void race_flags(TfRegs *r) { (void)r; }
 void race_wiper(TfRegs *r) { (void)r; }

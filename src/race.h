@@ -5,7 +5,13 @@
 typedef struct {
     int64_t start, last, total;
     unsigned frames, steps, submits, animation_ticks, air_ticks;
+    unsigned high_peak, rain_calls;
+    int64_t rain_total;
 } RaceWindow;
+int32_t race_rain_step(int32_t step, int32_t dt);
+void race_rain(TfRegs *r);
+void race_log_rain(TfRegs *r);
+void race_log_grid(TfRegs *r);
 int race_tick(RaceWindow *w, int64_t now, int64_t hz);
 void race_count_step(RaceWindow *w, int32_t dt);
 void race_update(TfRegs *r);

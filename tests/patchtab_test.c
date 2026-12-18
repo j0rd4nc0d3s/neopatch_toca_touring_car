@@ -89,7 +89,7 @@ int main(void)
             for (pi = 0; pi < x->npatches; pi++) {
                 const TfPatch *p = &x->patches[pi];
                 CHECK(p->len >= 1 && p->len <= 16, "patch length 1..16");
-                CHECK(p->hook ? ((p->repl == NULL || p->va == 0x42db65) && p->len >= 5) : (p->repl && memcmp(p->expect, p->repl, p->len) != 0),
+                CHECK(p->hook ? ((p->repl == NULL || p->va == 0x42db65 || p->va == 0x461afa) && p->len >= 5) : (p->repl && memcmp(p->expect, p->repl, p->len) != 0),
                       "byte patch changes something / hook displaces >= 5 bytes");
                 CHECK(p->va >= 0x401000 && p->va + p->len <= 0x4abdbc, "patch lies inside .text of 1.1a");
                 for (pj = pi + 1; pj < x->npatches; pj++) {
@@ -337,6 +337,34 @@ int main(void)
         }
     }
 
+    {
+        const TfBuild *b = &tf_builds[0];
+        unsigned sites = 0;
+        for (size_t i = 0; i < b->npatches; i++) {
+            const TfPatch *p = &b->patches[i];
+            if (!strcmp(p->ini_key, "OpponentGrid")) {
+                int high = p->va == 0x4524a1;
+                CHECK((high || p->va == 0x4524a8) && !p->hook && p->group &&
+                      !strcmp(p->group, "opponent-grid") && p->len == 7 &&
+                      p->expect[6] == (high ? 4 : 5) && p->repl &&
+                      !memcmp(p->expect, p->repl, 6) && p->repl[6] == 16,
+                      "High preset changes only the demotion limits");
+                sites |= high ? 1 : 2;
+            }
+            if (p->va == 0x461afa && p->hook == race_rain && !strcmp(p->ini_key, "RainTiming") &&
+                p->len == 6 && p->repl && !memcmp(p->repl, "\x90\x90\x90\x90\x90\x90", 6)) sites |= 4;
+            if (!strcmp(p->ini_key, "Log") && !p->repl) {
+                if (p->va == 0x462670 && p->hook == race_log_rain) sites |= 8;
+                if (p->va == 0x4277a9 && p->hook == race_log_grid) sites |= 16;
+            }
+        }
+        CHECK(sites == 31, "independent grid, rain and diagnostic sites");
+        CHECK(race_rain_step(-0x9999, 27307) == -19661 &&
+              race_rain_step(-0x9999, 54613) == -0x9999, "rain follows 60 and 30 Hz steps");
+        CHECK(race_rain_step(-0x9999, 0) == 0 && race_rain_step(-0x9999, INT32_MAX) == -0x9999 &&
+              race_rain_step(0x9999, 27307) == 0x9999 && race_rain_step(-0x6666, 27307) == -0x6666,
+              "paused, stalled, reversed and alternate particles");
+    }
     printf("[10] race timing and projection\n");
     {
         const TfBuild *b = &tf_builds[0];

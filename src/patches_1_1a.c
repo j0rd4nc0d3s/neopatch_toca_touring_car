@@ -49,6 +49,15 @@ static const uint8_t air_e[5] = {0x57, 0x33, 0xff, 0x33, 0xc9}; /* push edi; xor
 static const uint8_t lod20[10] = {0xb8,0,0,20,0,0xba,0,0,20,0};
 static const uint8_t lod40[10] = {0xb8,0,0,40,0,0xba,0,0,40,0};
 static const uint8_t lod80[10] = {0xb8,0,0,80,0,0xba,0,0,80,0};
+/* Only the post-selection demotion limits in preset 3. */
+static const uint8_t grid_h_e[7] = {0xc6,0x05,0x7c,0x29,0x4f,0,4};
+static const uint8_t grid_h_r[7] = {0xc6,0x05,0x7c,0x29,0x4f,0,16};
+static const uint8_t grid_m_e[7] = {0xc6,0x05,0x9c,0x29,0x4f,0,5};
+static const uint8_t grid_m_r[7] = {0xc6,0x05,0x9c,0x29,0x4f,0,16};
+static const uint8_t rain_e[6] = {0x8b,0x0d,0x44,0xbc,0x52,0}; /* mov ecx,[0x52bc44] */
+static const uint8_t rain_r[6] = {0x90,0x90,0x90,0x90,0x90,0x90};
+static const uint8_t rain_log_e[5] = {0xa1,0x4c,0xbc,0x52,0};
+static const uint8_t grid_log_e[7] = {0x0f,0xbe,0x05,0x7c,0x29,0x4f,0};
 static const uint8_t flags_e[5] = {0x8d, 0x41, 0xff, 0x3b, 0xc5}; /* lea eax,[ecx-1]; cmp eax,ebp */
 static const uint8_t wiper_e[5] = {0xa1, 0x78, 0x53, 0x4d, 0x00}; /* mov eax,[0x4d5378] */
 static const uint8_t wiper_r[5] = {0x90, 0x90, 0x90, 0x90, 0x90}; /* hook supplies eax */
@@ -66,6 +75,11 @@ static const TfPatch patches_1_1a[] = {
     {"race-air", "Race60FPS", 0x43dfca, 5, air_e, NULL, "race60", race_air},
     {"lod-high", "OpponentDetail", 0x452477, 10, lod20, lod40, "opponent-detail", NULL},
     {"lod-medium", "OpponentDetail", 0x45248c, 10, lod40, lod80, "opponent-detail", NULL},
+    {"grid-high", "OpponentGrid", 0x4524a1, 7, grid_h_e, grid_h_r, "opponent-grid", NULL},
+    {"grid-medium", "OpponentGrid", 0x4524a8, 7, grid_m_e, grid_m_r, "opponent-grid", NULL},
+    {"rain-step", "RainTiming", 0x461afa, 6, rain_e, rain_r, NULL, race_rain},
+    {"rain-count", "Log", 0x462670, 5, rain_log_e, NULL, "race-log", race_log_rain},
+    {"grid-count", "Log", 0x4277a9, 7, grid_log_e, NULL, "race-log", race_log_grid},
     {"race-far", "DrawDistance", 0x48f609, 9, projection_e, NULL, "distance", race_projection},
     {"race-update", "Log", 0x44a322, 6, update_e, NULL, "race-log", race_update},
     {"race-submit", "Log", 0x48269e, 6, frame_e, NULL, "race-log", race_present},

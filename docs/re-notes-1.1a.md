@@ -188,3 +188,57 @@ calculation at 0x4274d4, base 0x4cd81c, stride 0x53c, offsets 0 and 8.
 Motion times are real milliseconds since the first valid sample, including
 pauses. Compare continuous segments of the same car only. This cannot
 identify wheel slip or input differences. Vehicle integration is unchanged.
+
+### Trial H · Windows feedback, 2026-12-19
+
+At 60 FPS the aircraft now looks correct. The tester accepted the 3x
+distance and reported a clear improvement in opponent detail. The INI
+comparison disabled both features together. Keep the existing model
+budgets for this baseline. The tester also used 16x anisotropic filtering
+in dgVoodoo2, an external setting.
+
+Rain may look slightly faster than at 30 FPS. This observation alone
+does not establish a difference in wet handling. A controlled G/H
+comparison of the same off-track manoeuvre remains open.
+
+The tester saw no persistent mirror. The 1.1a control labels include
+CAMARA TRASERA and REAR CAMERA (file offsets 0xb2d4c and 0xb2d84),
+separate from CHANGE CAMERA. These labels do not establish a permanent
+mirror or a default key binding.
+
+## Phase 3 · Trial 5
+
+The user confirmed both camera controls in Windows. No camera changes.
+
+OpponentGrid=1 changes only the two byte stores in preset 3 at 0x4524a1
+and 0x4524a8 (4/5 to 16/16). The selection loop fills the high and
+medium lists at EBP-0x108 and EBP-0x148 before checking either limit.
+Each has 16 dword slots. The limits only control subsequent demotions,
+so raising them does not increase the length of the initial lists.
+The followed car takes a separate branch. Log field high_peak is the
+maximum pre-demotion high count per window, sampled at 0x4277a9.
+A value above four with caps=16,16 exercises the additional high budget.
+This is not a count of cars visible on screen. Check frame cost on a full grid.
+
+0x462000 sets up the first precipitation path. The default Y increment
+at 0x4622b7 is -0x9999. Config +0x60 reverses the sign and +0x5c reduces
+the magnitude. 0x461afa loads that increment into ECX, then 0x461b1a
+stores the composite Y step. 0x446d5e calls 0x4623b0, which adds the
+step to particle Y at 0x4626b1 without applying dt. RainTiming=1
+scales only the ordinary -0x9999 load by min(1, dt * 30/25) in Q16.16.
+The same step contributes to the streak endpoint at 0x462643, so
+check streak length too. The alternate 0x462d20 path uses other values. No vehicle changes.
+At 0x462670 rain_calls counts nonempty passes and rain_dy sums their
+vertical increments, once per pass. Compare totals per real second in
+single player. These are not measurements of individual drops on screen.
+
+0x48f909 derives a band from (far + 150)/64, rounded to the nearest
+integer. 0x48f971 passes band-1 and band to 0x47e6f0, preserving the
+first two thresholds (2 and 3). The last two change from 5,6 to 13,14
+for far 250 versus 750. 0x47d916 classifies by squared distance and
+0x489f7a skips classes >=3 in one draw pass. Log field bands samples
+the last two globals, which can reflect other projection passes.
+This does not identify a separate tree or grandstand model switch.
+0x451adf tests 0x4f2978 before forcing 10/100. The third argument
+from 0x4af5c4 is not read at EBP+0x10 in 0x48f609. No independent
+fog adjustment or additional scenery patch in this trial.
