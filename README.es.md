@@ -25,7 +25,7 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
 |---|---|
 | `dinput.dll` | Una pequeña librería que se coloca junto a `tourcars.exe`. El juego la carga (pide `dinput.dll`) y emula esas instrucciones prohibidas, así que el juego ya no se cierra. Todo lo demás lo pasa al DirectInput real de Windows. En una versión reconocida de `tourcars.exe` (comprobada por SHA-256) puede además aplicar pequeños parches en memoria con los bytes comprobados, cada uno activado por una opción de `toca_fix.ini`. |
 | `Install-TocaFix.bat` / `.ps1` | Un instalador guiado. Localiza el juego, copia los ficheros que faltan desde tu CD/ISO, ejecuta el parche 1.1a que aportas tú, instala `dinput.dll` y `toca_fix.ini`, y crea un acceso directo con el icono del juego. |
-| `toca_fix.ini` | Dos ajustes opcionales junto al juego (mira [Opciones](#opciones-toca_fixini)). Ambos están **desactivados por defecto**. |
+| `toca_fix.ini` | [Opciones y valores admitidos](#opciones-toca_fixini). Todas están desactivadas por defecto. |
 | `selftest\portio_test.exe` | Un autotest que comprueba en tu PC que la emulación funciona. No necesita el juego. |
 
 ## Qué necesitas
@@ -64,16 +64,34 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
 
 ## Opciones (`toca_fix.ini`)
 
-El fichero está junto a `tourcars.exe`. Lo crea el instalador; el zip incluye además un ejemplo.
+Edita `toca_fix.ini` junto a `tourcars.exe` con el juego cerrado. Usa una línea por opción en la sección `[toca-fix]`. Si falta una opción, vale `0`. Guarda una copia antes de repetir la instalación. Si el instalador regenera el archivo, tendrás que volver a añadir los ajustes de carrera.
+
+| Opción | Valores admitidos | Efecto |
+| --- | --- | --- |
+| `Log` | `0` / `1` | Desactiva o activa el diagnóstico. Cada arranque con registro sobrescribe `toca_portio.log`. |
+| `DisclessMode` | `0` / `1` | Con CD o sin CD. Consulta los requisitos del acceso directo más abajo. |
+| `Widescreen` | `0` / `1` | Con resolución Alta, 640×480 o 854×480. |
+| `Race60FPS` | `0` / `1` | Objetivo de 30 o 60 FPS en carrera. |
+| `DrawDistance` | `0`, `1`, `3` | Distancia original (×1), ×2,5 o ×3, respectivamente. |
+| `OpponentDetail` | `0` / `1` | En calidad Alta, los rivales cambian de modelo a 20 y 40 unidades del juego o a 40 y 80. |
+| `OpponentGrid` | `0` / `1` | En calidad Alta, los límites simultáneos de detalle alto y medio pasan de 4 y 5 a 16 por nivel. La distancia sigue decidiendo el modelo. |
+| `RainTiming` | `0` / `1` | En lluvia normal, caída original o ajustada al tiempo transcurrido. Recomendado a 60 FPS. |
+
+**El máximo de distancia es ×3.** Usa solo los códigos de la tabla. `DrawDistance=2` conserva la distancia original. Para ×2,5 escribe `DrawDistance=1`. No se admiten decimales. El alcance visible también depende del circuito y del clima. En los demás ajustes usa `0` para desactivar y `1` para activar.
+
+### Perfil de carrera J (fase 3, posterior a v1.1.0)
+
+Con la DLL de la fase 3 y el ejecutable 1.1a, selecciona calidad Alta. Añade o actualiza estas cinco líneas dentro de `[toca-fix]`. Conserva tus valores de `DisclessMode` y `Widescreen`. Para jugar normalmente basta con `Log=0`.
 
 ```ini
-[toca-fix]
-Log=0            ; 1 = escribe toca_portio.log / toca_portio_summary.log / toca_files.log (diagnóstico)
-DisclessMode=0   ; 1 = jugar desde la carpeta del juego sin el CD
-Widescreen=0     ; 1 = pantalla panorámica 16:9 (mira más abajo)
+Race60FPS=1
+DrawDistance=3
+OpponentDetail=1
+OpponentGrid=1
+RainTiming=1
 ```
 
-Todas las opciones valen `0` (desactivadas) si el fichero no existe o la opción no está escrita.
+En Windows se ha comprobado visualmente el perfil J. Si hay tirones en la salida, prueba primero `OpponentGrid=0`. Para volver al ritmo original, usa `Race60FPS=0` y `RainTiming=0`. No se ha medido si el coche responde exactamente igual al derrapar en mojado a 30 y 60 FPS.
 
 ### Jugar sin el disco (`DisclessMode`, opcional)
 

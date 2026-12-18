@@ -242,3 +242,11 @@ This does not identify a separate tree or grandstand model switch.
 0x451adf tests 0x4f2978 before forcing 10/100. The third argument
 from 0x4af5c4 is not read at EBP+0x10 in 0x48f609. No independent
 fog adjustment or additional scenery patch in this trial.
+
+### Trial J · Windows feedback
+
+The tester reported that the combined graphics settings worked well and
+confirmed both existing camera controls. No camera issue was reported.
+No trial J log or controlled wet-skid comparison was available for review.
+Keep J as the visual reference. The README uses its five race settings
+and leaves logging, disc mode and widescreen to the user.

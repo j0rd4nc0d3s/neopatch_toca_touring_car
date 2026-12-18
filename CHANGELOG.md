@@ -8,6 +8,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### English
+
+- Optional 60 FPS race target, time-adjusted rain, ×2.5 or ×3 draw distance and two independent opponent detail settings for the High preset. Both READMEs list the supported INI values and race profile J.
+
+### Español
+
+- Objetivo opcional de 60 FPS en carrera, lluvia ajustada al tiempo, distancia ×2,5 o ×3 y dos ajustes independientes de detalle de rivales en calidad Alta. Ambos README incluyen los valores admitidos del INI y el perfil J.
+
 ## [1.1.0] - 2026-12-18
 
 ### English
