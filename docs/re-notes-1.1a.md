@@ -90,3 +90,49 @@ The game truncates the signed division towards zero (e.g. 0x41b41e..0x41b429). R
   The compact variant (0x45051d..0x450541, width 184 and a 1x1 arm) is left alone.
 - Removed the temporary queue, copy, stretch and glyph probes. With Log=1 the layout logs the
   resulting positions. Save toca_portio.log before relaunching with logging enabled (CREATE_ALWAYS).
+
+## Phase 3 · Race timing on 1.1a
+
+- 0x44fdc0..0x44fddc passes 2 and 30+30 to 0x469f10. That routine stores
+  floor(QPC frequency × numerator / denominator) at 0x52ec90. The race patch
+  changes only the numerator to 1. Menu setup at 0x46371a still passes 2 and 60.
+- 0x412a80 stores frequency / 25 at 0x4be148. Race calls 0x412ab0 then
+  0x469f9b at 0x44a511/0x44a516. The timer computes a Q16.16 step at 0x4ad080
+  and a reciprocal at 0x4ad084. For signed IDIV at 0x412ba9 the smallest safe
+  positive divisor is 3. Guard only this lower bound at 0x412b96 with Race60FPS.
+  Keep the game's first step, split steps above 1.5 units and cap at 3 units.
+- Log=1 samples up to 120 one-second windows. At limiter entry count only
+  return 0x44a51b. Count race display calls to 0x48269e returning to 0x41fa1b
+  or 0x45ff95. Count simulation dispatches at 0x44a322, including extra calls
+  via 0x41fa11 and 0x45ff8b. These counts do not measure unique displayed images.
+  Exclude gaps >= 500 ms. Compare sum_dt_q16 / 65536 per elapsed second
+  during steady driving (nominally 25). Matching sums alone cannot prove
+  trajectories, collision response or AI agree. XBOOSTME can double dt.
+
+## Phase 3 · Projection experiment
+
+0x48f609 takes six stack arguments. The second is the near plane and the fourth
+feeds the depth terms at 0x48f615 and range calculations at 0x48f909/0x48f976.
+The eight calls at 0x423379, 0x447fdc, 0x448313, 0x448840, 0x44e837, 0x451059,
+0x451be8 and 0x45f281 pass 0x4f2938 as the fourth argument. DrawDistance=1
+scales its stack copy by 5/2 for near=0.25 and far in [100,250] only. Excludes
+0x468464 and the two 2000-unit passes at 0x45f13c/0x45f205. The separate
+projection at 0x48f825 still uses 2000. Verify visible range, fog, object
+selection and performance on Windows before calling this a 2.5x visual gain.
+
+## Phase 3 · Cheat inventory
+
+0x4773af checks 22 entries in 0x4b9728 via 0x4759c0. 0x477419 filters
+by mode before 0x476e48 toggles a dword at config + 0x48 + 4 * index.
+Indices in order, starting at zero:
+
+- 0–5 CMMICRO, CMCHUN, CMSTARS, CMTOON, CMMAYHEM, CMLOGRAV
+- 6–11 CMRAINUP, CMCATDOG, CMNOHITS, CMUPSIDE, CMHANDY, CODIES
+- 12–17 CMDISCO, CMFOLLOW, CMLOCK, GONGOGO, CMCOPTER, XBOOSTME
+- 18–21 JHAMMO, CMIMPOSS, CMGARAGE, PATSCREEM
+
+CMDISCO is rejected unconditionally. Config +4 equal to 1 allows only
+0,1,10,19 and equal to 3 allows only 0,1,10,15,18. The other modes pass
+the check except for CMDISCO. Indices 14,20,21 trigger additional writes
+after the toggle. Do not treat them as independent switches. This is a
+static inventory. Activation, reversal and persistence still need game tests.

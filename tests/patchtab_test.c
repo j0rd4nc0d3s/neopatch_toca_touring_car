@@ -9,6 +9,7 @@
 #include "../src/sha256.h"
 #include "../src/patchtab.h"
 #include "../src/widescreen.h"
+#include "../src/race.h"
 
 static int g_fail;
 #define CHECK(cond, msg) do { if (cond) printf("  PASS  %s\n", msg); \
@@ -334,6 +335,45 @@ int main(void)
             CHECK(ws_enum_keep(640, 480, 32, &seen) == 0 && ws_enum_keep(640, 480, 0, &seen) == 0,
                   "enum filter: other bit depths are left to the game (dropped here)");
         }
+    }
+
+    printf("[10] race timing and projection\n");
+    {
+        const TfBuild *b = &tf_builds[0];
+        unsigned count = 0;
+        for (size_t i = 0; i < b->npatches; i++) {
+            const TfPatch *p = &b->patches[i];
+            if (strcmp(p->ini_key, "Race60FPS")) continue;
+            count++;
+            CHECK(p->group && !strcmp(p->group, "race60"), "race patches share a group");
+            CHECK((p->va == 0x44fdc0 && p->len == 4 && p->expect[3] == 2 && p->repl[3] == 1) ||
+                  (p->va == 0x412b96 && p->hook), "only race numerator and reciprocal guard");
+        }
+        CHECK(count == 2, "both race patches present");
+        CHECK(race_safe_dt(-1) == 3 && race_safe_dt(0) == 3 && race_safe_dt(2) == 3,
+              "signed 2^32 / dt fits even on zero delta");
+        CHECK(race_safe_dt(54613) == 54613 && race_safe_dt(27306) == 27306 &&
+              race_safe_dt(27307) == 27307 && race_safe_dt(98304) == 98304, "30/60, jitter and long frame unchanged");
+        RaceWindow win = {0};
+        race_count_step(&win, 50000);
+        race_count_step(&win, 50000);
+        CHECK(win.steps == 2 && win.total == 100000, "count both updates on slow frames");
+        CHECK(!race_tick(&win, 100, 60000), "first timing sample starts window");
+        for (int i = 1; i < 60; i++) {
+            race_count_step(&win, 27306);
+            race_tick(&win, 100+i*1000, 60000);
+        }
+        race_count_step(&win, 27306);
+        CHECK(race_tick(&win, 60100, 60000) && win.frames == 60 &&
+              win.total == 60*27306, "60 frame window counts steps over a second");
+        CHECK(!race_tick(&win, 120100, 60000) && !win.frames, "pause resets measurement");
+        for (int i = 1; i < 30; i++) race_tick(&win, 120100+i*2000, 60000);
+        CHECK(race_tick(&win, 180100, 60000) && win.frames == 30, "resume at 30");
+        CHECK(race_far(0x451bed, 0x4000, 250<<16) == 625<<16, "2.5x race far plane");
+        CHECK(race_far(0x468469, 0x4000, 200<<16) == 200<<16 &&
+              race_far(0x45f141, 0x4000, 2000<<16) == 2000<<16, "menu and long-range pass unchanged");
+        CHECK(race_far(0x451bed, 0x4000, 0) == 0 && race_far(0x451bed, 0x4000, INT32_MAX) == INT32_MAX &&
+              race_far(0x451bed, 0x4000, 625<<16) == 625<<16, "reject invalid or already extended ranges");
     }
 
     printf("%s (%d failure%s)\n", g_fail ? "FAILED" : "ALL PASSED", g_fail, g_fail == 1 ? "" : "s");
