@@ -12,15 +12,24 @@ static int toc(HANDLE drive,Disc *d)
     DWORD got=0;
     req.Format=CDROM_READ_TOC_EX_FORMAT_TOC;
     req.SessionTrack=0;
-    if (!DeviceIoControl(drive,IOCTL_CDROM_READ_TOC_EX,&req,sizeof req,
-                         &data,sizeof data,&got,NULL)) {
-        printf("TOC error=%lu\n",GetLastError());
+    if (DeviceIoControl(drive,IOCTL_CDROM_READ_TOC_EX,&req,sizeof req,
+                        &data,sizeof data,&got,NULL)) {
+        if (parse_disc((unsigned char *)&data,got,d) && d->lba[d->first]==0) return 1;
+        printf("TOC_EX unexpected bytes=%lu first=%u last=%u\n",got,data.FirstTrack,data.LastTrack);
+    } else {
+        DWORD e=GetLastError();
+        printf("TOC_EX error=%lu\n",e);
+        if (e==ERROR_MEDIA_CHANGED || e==ERROR_NO_MEDIA_IN_DRIVE) return 0;
+    }
+    if (!DeviceIoControl(drive,IOCTL_CDROM_READ_TOC,NULL,0,&data,sizeof data,&got,NULL)) {
+        printf("READ_TOC error=%lu\n",GetLastError());
         return 0;
     }
-    if (!parse_disc((unsigned char *)&data,got,d)) {
-        printf("invalid TOC bytes=%lu first=%u last=%u\n",got,data.FirstTrack,data.LastTrack);
+    if (!parse_msf((unsigned char *)&data,got,d)) {
+        printf("Invalid MSF table bytes=%lu\n",got);
         return 0;
     }
+    puts("Using legacy MSF table");
     return 1;
 }
 static int sample(HANDLE drive,unsigned lba,unsigned char *out,unsigned char *scratch)
@@ -139,7 +148,7 @@ static int extract(Reader *r,Disc *d)
         snprintf(path,sizeof path,"track%02d.wav",t);
         printf("Extrayendo %s LBA=%u\n",path,d->lba[t]);
         FILE *f=fopen(path,"wbx");
-        if (!f) return 0;
+        if (!f) { perror("WAV"); return 0; }
         int ok=write_track(f,raw,r,t,d->lba[t],swap);
         if (fclose(f) || !ok) return 0;
     }
@@ -149,7 +158,8 @@ int main(int argc,char **argv)
 {
     setvbuf(stdout,NULL,_IONBF,0);
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
-    if (argc!=2 || strlen(argv[1])!=1 || argv[1][0]<'A' || argv[1][0]>'Z') return 2;
+    int check=argc==3 && !strcmp(argv[2],"--check");
+    if ((!check && argc!=2) || strlen(argv[1])!=1 || argv[1][0]<'A' || argv[1][0]>'Z') return 2;
     char device[]="\\\\.\\A:",root[]="A:\\";
     root[0]=device[4]=argv[1][0];
     if (GetDriveTypeA(root)!=DRIVE_CDROM) return 3;
@@ -157,10 +167,17 @@ int main(int argc,char **argv)
     if (h==INVALID_HANDLE_VALUE) { printf("open error=%lu\n",GetLastError()); return 4; }
     Disc d;
     Reader r={h,VirtualAlloc(NULL,16*2352,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE)};
-    int ok=r.scratch && toc(h,&d) && reference_disc(&d);
+    int ok=r.scratch && toc(h,&d);
+    if (ok) {
+        printf("TOC first=%u last=%u\n",d.first,d.last);
+        if (d.first==1 && d.last==6) {
+            for (int i=1;i<=7;i++) printf("entry=%d flags=%u lba=%u\n",i,d.control[i],d.lba[i]);
+        }
+        ok=reference_disc(&d);
+    }
     if (ok) {
         printf("TOC compatible drive=%c\n",root[0]);
-        ok=extract(&r,&d);
+        if (!check) ok=extract(&r,&d);
     } else puts("TOC incompatible o no disponible");
     if (r.scratch) VirtualFree(r.scratch,0,MEM_RELEASE);
     CloseHandle(h);

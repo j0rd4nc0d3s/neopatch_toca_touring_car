@@ -29,5 +29,10 @@ int main(void)
     assert(parse_disc(raw,20,&after) && !reference_disc(&after));
     assert(!parse_disc(raw,0,&after));
     assert(read_ok(8,18816) && !read_ok(8,18815) && !read_ok(0,0));
+    unsigned char msf[20]={0,18,1,1,0,20,1,0,0,0,2,0,0,16,170,0,0,1,2,0};
+    assert(parse_msf(msf,20,&after) && after.lba[1]==0 && after.lba[2]==4500);
+    msf[11]=75;
+    assert(!parse_msf(msf,20,&after));
+    assert(!parse_msf(msf,19,&after));
     assert(raw_offset(180006)==368652288ULL);
 }

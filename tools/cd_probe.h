@@ -23,6 +23,19 @@ static inline int parse_disc(const unsigned char *p, size_t n, Disc *d)
     }
     return 1;
 }
+/* Legacy READ_TOC returns MSF including the 150-sector lead-in. */
+static inline int parse_msf(const unsigned char *p,size_t n,Disc *d)
+{
+    if (!parse_disc(p,n,d)) return 0;
+    for (unsigned t=d->first;t<=d->last+1;t++) {
+        const unsigned char *a=p+8+8*(t-d->first);
+        if (a[0] || a[2]>=60 || a[3]>=75) return 0;
+        unsigned sectors=(a[1]*60u+a[2])*75u+a[3];
+        if (sectors<150) return 0;
+        d->lba[t]=sectors-150;
+    }
+    return 1;
+}
 static inline int reference_disc(const Disc *d)
 {
     if (d->first!=1 || d->last!=6 || !(d->control[1]&4) || d->lba[1]) return 0;

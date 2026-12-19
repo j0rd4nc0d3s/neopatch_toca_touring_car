@@ -4,19 +4,33 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -LiteralPath $PSScriptRoot
 $dest = Join-Path $root 'Music'
 $target = Join-Path $root ('ENVIAR-M4-' + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.zip')
-$zip = [IO.Compression.ZipFile]::Open($target,'Create')
+$zip = [IO.Compression.ZipFile]::Open(("$target.partial"),'Create')
 $writer = [IO.StreamWriter]::new($zip.CreateEntry('Informe.txt').Open())
+$failure = $null
 $stage = $null
 function Note([string]$s) { $writer.WriteLine($s); Write-Host $s }
 try {
     if (Test-Path -LiteralPath $dest) { throw 'Music ya existe. Se conserva sin modificar. Usa una carpeta nueva para repetir.' }
     $drives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' })
-    $ready = @($drives | Where-Object { $_.IsReady })
-    Note "Unidades opticas: $($drives.Count). Con disco: $($ready.Count)"
-    if (!$ready.Count) { throw 'No hay discos disponibles.' }
-    $letter = $ready[0].Name.Substring(0,1)
-    if ($ready.Count -gt 1) {
-        $letters = @($ready | ForEach-Object { $_.Name.Substring(0,1) })
+    $letters = @()
+    $reader = Join-Path $PSScriptRoot 'cd_extract.exe'
+    Note "M4.1 - Unidades opticas: $($drives.Count)"
+    for ($pass=1; $pass -le 3; $pass++) {
+        if ($pass -gt 1) {
+            Note 'Esperando a que el lector reconozca el disco...'
+            Start-Sleep -Seconds 2
+        }
+        foreach ($drive in $drives) {
+            $id = $drive.Name.Substring(0,1)
+            Note "Comprobando lector $id"
+            & $reader $id --check | ForEach-Object { Note $_ }
+            if ($LASTEXITCODE -eq 0) { $letters += $id }
+        }
+        if ($letters.Count -or !$drives.Count) { break }
+    }
+    if (!$letters.Count) { throw 'Ninguna unidad ha devuelto la tabla de pistas esperada. Consulta Informe.txt.' }
+    $letter = $letters[0]
+    if ($letters.Count -gt 1) {
         $letter = (Read-Host "Letra del lector con TOCA ($($letters -join ', '))").Trim().TrimEnd(':').ToUpperInvariant()
         if ($letters -notcontains $letter) { throw 'Unidad no valida' }
     }
@@ -26,7 +40,7 @@ try {
     $stage = $tmp
     Push-Location -LiteralPath $stage
     try {
-        & (Join-Path $PSScriptRoot 'cd_extract.exe') $letter | ForEach-Object { Note $_ }
+        & $reader $letter | ForEach-Object { Note $_ }
         if ($LASTEXITCODE -ne 0) { throw "Lectura incompleta. Codigo $LASTEXITCODE" }
     } finally { Pop-Location }
     $sizes = @(34348608,56262192,53091696,59554992,55457808)
@@ -43,11 +57,20 @@ try {
     [IO.Directory]::Move($stage,$dest)
     $stage = $null
     Note 'OK. Cinco pistas en Music. Puedes retirar el disco y ejecutar 2-JUGAR.bat.'
-} catch { Note "ERROR: $($_.Exception.Message)" }
+} catch {
+    $failure = $_.Exception.Message
+    Note "ERROR: $failure (linea $($_.InvocationInfo.ScriptLineNumber))"
+}
 finally {
     $writer.Dispose()
     $zip.Dispose()
+    [IO.File]::Move("$target.partial",$target)
     if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Continue }
+}
+if ($failure) {
+    Write-Host "No se han extraido pistas. Informe: $target" -ForegroundColor Yellow
+    if ($Headless) { throw $failure }
+    exit 1
 }
 if ($Headless) { return $target }
 Start-Process explorer.exe -ArgumentList ('/select,"' + $target + '"')
