@@ -292,3 +292,61 @@ con FFmpeg, escalado MCI y redirección de archivos quedan en la rama local de p
 - 0x449c60 lee directamente el byte de 0x4ae799 (4 en disco) y 0x449c80 llama a 0x47a268
   con volumen 100. Falta identificar la pantalla o evento y descartar cambios en memoria.
 - Las otras llamadas directas localizadas a 0x47a268 son 0x468b90 y 0x47a435.
+
+### Fase 4B · Verificación cruzada del 19 de diciembre de 2026
+
+**Corrección sobre los bucles.** En 0x47a268 solo se leen los argumentos de pista y
+volumen. El tercer argumento calculado por el llamante y el cuarto argumento no
+controlan la duración ni el bucle. La duración procede de track_info. En 0x47a41e
+se comprueba el parámetro del pulso, después de borrar el indicador de reproducción.
+0x4634ad pasa 1 y permite repetir. 0x44a27c y 0x44a368 pasan 0 y no reanudan la
+pista desde ese pulso. No se descartan nuevas órdenes desde otros eventos.
+
+**Selección estática.** 0x426ec0 sale si cfg+0x31c vale cero. 0x441c45 cambia
+ese campo y deriva a iniciar o parar. 0x448000 y 0x4488a7 también inician la selección.
+El volumen solicitado procede de cfg+0x30c tanto en la ruta normal como en el menú.
+0x47a3a1 envía el volumen a Miles. El bucle reutiliza el guardado al iniciar
+(0x562544). El juego importa siete funciones Red Book, sin pause ni resume.
+Queda observar el menú de pausa, pérdida de foco, repeticiones y transiciones.
+
+0x456b49 pasa cfg+0x1c a 0x44e52b, que elige directorio mediante 0x44e5a7.
+0x45ee76 lee cfg+0x5f4 y 0x45ffb0 selecciona los nombres de 0 a 8.
+Cruce de ambas tablas con los bytes de selección musical, sin validación auditiva:
+
+| Índice | Directorio | Nombre | Pista |
+|---|---|---|---|
+| 0 | DONINGTO | Donington GP | 3 |
+| 1 | SILVBGP | Silverstone | 4 |
+| 2 | THRUXTON | Thruxton | 5 |
+| 3 | BRANDS | Brands Hatch | 6 |
+| 4 | OULTON | Oulton Park | 3 |
+| 5 | DONSHORT | Donington corto | 4 |
+| 6 | CROFT | Croft | 5 |
+| 7 | KNOCKHIL | Knockhill | 6 |
+| 8 | SNETTERT | Snetterton | 3 |
+| 9 | LAVALAND | Lavaland (solo tabla de directorios) | 4 |
+
+Los últimos bytes de 0x4ae798 no prueban que existan más circuitos. Pendiente
+identificar el contexto de la pista fija de 0x449c60 y las modalidades de cada rama.
+
+**Imagen local.** NER5, DAOX y CUEX coinciden en los siguientes intervalos
+desde INDEX 01 hasta el siguiente o el lead-out, excluyendo el pregap de la pista 2.
+
+| Pista | LBA 01 | Offset en bytes | Sectores | Duración (s) |
+|---|---:|---:|---:|---:|
+| 2 | 180006 | 369005088 | 14604 | 194,720 |
+| 3 | 194610 | 403353696 | 23921 | 318,947 |
+| 4 | 218531 | 459615888 | 22573 | 300,973 |
+| 5 | 241104 | 512707584 | 25321 | 337,613 |
+| 6 | 266425 | 572262576 | 23579 | 314,387 |
+
+Fin exclusivo 627720384, LBA 290004. Total 258715296 bytes PCM. Para un segundo
+desde el segundo 10 de cada pista, la diferencia absoluta media entre muestras
+sucesivas del mismo canal da 172–1248 en little-endian frente a 20266–21916 en
+big-endian. Evidencia a favor de PCM little-endian en esta imagen concreta.
+No se debe extrapolar el orden de bytes ni los offsets a otras imágenes.
+
+**Salida de efectos.** 0x479403..0x479480 selecciona uno o dos canales, 22050
+o 44100 Hz y reintenta a frecuencias inferiores hasta 11025 Hz. La DLL local
+exporta AIL_open_stream y otras funciones de flujo. Reutilizar ese mezclador
+podría reducir la fidelidad de CD-DA o vincular el volumen musical a los efectos.
