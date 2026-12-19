@@ -1,12 +1,14 @@
 # Music sources: 1 original CD (or a virtual drive with audio), 2 disc image (NRG, CUE/BIN, ISO is refused
 # with an explanation), 3 a folder of WAVs ripped earlier. Every source goes through cd_extract.exe, which
 # checks the TOCA layout and the reference fingerprints before writing. The report never contains audio or paths.
-param([switch]$Headless, [ValidateSet('','CD','Image','Wav')][string]$Mode = '', [string]$Source)
+# -Root is the folder that receives Music and the report (the installer passes <game>\NeoPatch).
+param([switch]$Headless, [ValidateSet('','CD','Image','Wav')][string]$Mode = '', [string]$Source, [string]$Root)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$root = Split-Path -LiteralPath $PSScriptRoot
+$root = if ($Root) { $Root } else { Split-Path -LiteralPath $PSScriptRoot }
+[IO.Directory]::CreateDirectory($root) | Out-Null
 $dest = Join-Path $root 'Music'
-$target = Join-Path $root ('ENVIAR-M5-' + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.zip')
+$target = Join-Path $root ('informe-musica-' + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.zip')
 $zip = [IO.Compression.ZipFile]::Open(("$target.partial"),'Create')
 $writer = [IO.StreamWriter]::new($zip.CreateEntry('Informe.txt').Open())
 $failure = $null
@@ -101,7 +103,7 @@ try {
         Set-Content -LiteralPath (Join-Path $stage 'manifest.json') -Encoding ASCII
     [IO.Directory]::Move($stage,$dest)
     $stage = $null
-    Note 'OK. Cinco pistas en Music. Si usaste el CD puedes retirarlo. Ahora ejecuta 2-JUGAR.bat.'
+    Note 'OK. Cinco pistas en Music. Si usaste el CD puedes retirarlo.'
 } catch {
     $failure = $_.Exception.Message
     Note "ERROR: $failure (linea $($_.InvocationInfo.ScriptLineNumber))"

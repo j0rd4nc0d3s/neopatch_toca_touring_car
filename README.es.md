@@ -24,7 +24,8 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
 | Parte | Qué hace |
 |---|---|
 | `dinput.dll` | Una pequeña librería que se coloca junto a `tourcars.exe`. El juego la carga (pide `dinput.dll`) y emula esas instrucciones prohibidas, así que el juego ya no se cierra. Todo lo demás lo pasa al DirectInput real de Windows. En una versión reconocida de `tourcars.exe` (comprobada por SHA-256) puede además aplicar pequeños parches en memoria con los bytes comprobados, cada uno activado por una opción de `toca_fix.ini`. |
-| `Install-TocaFix.bat` / `.ps1` | Un instalador guiado. Localiza el juego, copia los ficheros que faltan desde tu CD/ISO, ejecuta el parche 1.1a que aportas tú, instala `dinput.dll` y `toca_fix.ini`, y crea un acceso directo con el icono del juego. |
+| `Install-TocaFix.bat` / `.ps1` | Un instalador guiado. Localiza el juego, copia los ficheros que faltan desde tu CD/ISO, ejecuta el parche 1.1a que aportas tú, instala `dinput.dll`, opcionalmente recupera la música original de tu CD o imagen, escribe `toca_fix.ini` y crea un acceso directo con el icono del juego. |
+| `Extract-CD.ps1` + `cd_extract.exe` | Los usa el instalador para copiar la música de tu CD original, de una imagen NRG o BIN/CUE o de una carpeta con tus WAV. Comprueba que son las pistas de TOCA antes de escribir nada. No se incluye ninguna música. |
 | `toca_fix.ini` | [Opciones y valores admitidos](#opciones-toca_fixini). Todas están desactivadas por defecto. |
 | `selftest\portio_test.exe` | Un autotest que comprueba en tu PC que la emulación funciona. No necesita el juego. |
 
@@ -49,7 +50,7 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
    2. *¿Dónde está el CD?* Elige la unidad de CD o la ISO montada (por ejemplo `G:\`).
    3. *¿Qué idiomas de voces instalar?* Ofrece los que existen en tu disco.
    4. *¿Aplicar el parche 1.1a?* Si dices que sí, indica la ruta del parche que has descargado; se abre su ventana y la sigues.
-   5. *¿Jugar sin el CD?* La respuesta por defecto es **No**. Mira [Jugar sin el disco](#jugar-sin-el-disco-disclessmode-opcional).
+   5. *¿Recuperar la música original?* Por defecto **Sí**. Elige 1 (CD original), 2 (imagen NRG o el `.cue` de un BIN/CUE) o 3 (carpeta de WAV). Mira [Música](#música-music-opcional). Después: *¿Jugar sin el CD?* La respuesta por defecto es **No**. Mira [Jugar sin el disco](#jugar-sin-el-disco-disclessmode-opcional).
    6. *¿Crear también un acceso directo en el escritorio?* Opcional.
    - Siempre que el instalador vaya a **reemplazar** un fichero, pregunta si quieres conservar una copia `.bak` (por defecto: sí).
 6. **Listo.** Arranca el juego con el acceso directo **TOCA Touring Cars** que ha creado el instalador (no con `tourcars.exe` directamente: el juego necesita sus argumentos de arranque; si no, muestra *"You cannot run the TourCars.exe program directly !"*).
@@ -60,16 +61,19 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
 
 `Install-TocaFix.bat` pasa sus argumentos al script, para uso no interactivo:
 
-`-Yes -GameExe <ruta> -Source <ruta> -Languages <lista|all> -PatchExe <ruta> -DllPath <ruta> -Discless yes|no -DesktopShortcut yes|no -CdDrive G: -SkipPatch -DryRun`
+`-Yes -GameExe <ruta> -Source <ruta> -Languages <lista|all> -PatchExe <ruta> -DllPath <ruta> -Discless yes|no -Music no|CD|Image|Wav -MusicSource <ruta> -DesktopShortcut yes|no -CdDrive G: -SkipPatch -DryRun`
+
+Con `-Yes` y sin `-Music` no se extrae la música.
 
 ## Opciones (`toca_fix.ini`)
 
-Edita `toca_fix.ini` junto a `tourcars.exe` con el juego cerrado. Usa una línea por opción en la sección `[toca-fix]`. Si falta una opción, vale `0`. Guarda una copia antes de repetir la instalación. Si el instalador regenera el archivo, tendrás que volver a añadir los ajustes de carrera.
+Edita `toca_fix.ini` junto a `tourcars.exe` con el juego cerrado. Usa una línea por opción en la sección `[toca-fix]`. Si falta una opción, vale `0`. Al repetir la instalación solo cambian `DisclessMode` y `Music`; el resto de opciones se conserva.
 
 | Opción | Valores admitidos | Efecto |
 | --- | --- | --- |
 | `Log` | `0` / `1` | Desactiva o activa el diagnóstico. Cada arranque con registro sobrescribe `toca_portio.log`. |
 | `DisclessMode` | `0` / `1` | Con CD o sin CD. Consulta los requisitos del acceso directo más abajo. |
+| `Music` | `0` / `1` | Sin música o con la música original desde `NeoPatch\Music`. Solo con el exe 1.1a. |
 | `Widescreen` | `0` / `1` | Con resolución Alta, 640×480 o 854×480. |
 | `Race60FPS` | `0` / `1` | Objetivo de 30 o 60 FPS en carrera. |
 | `DrawDistance` | `0`, `1`, `3` | Distancia original (×1), ×2,5 o ×3, respectivamente. |
@@ -102,6 +106,16 @@ Un ajuste opcional para PCs sin lector de CD, o para quien no quiere insertar el
 - **Este proyecto solo ofrece la opción; cada usuario es responsable de cómo la usa.** Debes poseer tu copia original del juego. No la uses con una copia que no sea tuya.
 - Sin la opción (`DisclessMode=0`) el acceso directo pasa la letra de la unidad de CD (por ejemplo `"." "G:" 0`) y el disco original debe estar en esa unidad.
 - **Verificado con el juego real (2026-12-15):** con el exe 1.1a y sin disco en el PC, el juego arranca y están disponibles todos los modos (`toca_portio.log` muestra `patch nocd-argcmp: applied`).
+
+### Música (`Music`, opcional)
+
+El juego reproduce su música como pistas de audio del CD, algo que Windows 10/11 ya no hace con el código original. El instalador copia esas cinco pistas de **tu propia copia** a `NeoPatch\Music` dentro de la carpeta del juego (unos 270 MB) y activa `Music=1`. Después el juego suena sin el CD.
+
+- Orígenes admitidos: el CD original en un lector (o una unidad virtual con pistas de audio), una imagen **NRG** o **BIN/CUE** (elige el `.cue`; no hace falta montarla) o una carpeta con los cinco WAV (44.100 Hz, 16 bits, estéreo; da igual cómo se llamen).
+- Una **ISO** no sirve: solo guarda la pista de datos, sin la música. El instalador lo explica y sigue sin música.
+- Antes de escribir se comprueban la longitud y unas huellas SHA-256 de cada pista. Si algo no coincide, no se instala nada y el juego funciona igual, sin música. En `NeoPatch` queda un `informe-musica-*.zip` sin audio ni rutas.
+- Para repetir, borra `NeoPatch\Music` y vuelve a ejecutar el instalador. Si ya están las cinco pistas, no se vuelven a extraer.
+- **Probado en Windows 11 con el exe 1.1a:** extracción desde el CD físico y desde una imagen NRG; música en los menús, Donington y Silverstone sin el CD.
 
 ### Pantalla panorámica 16:9 (`Widescreen`, opcional)
 
@@ -158,7 +172,7 @@ Limitaciones conocidas:
 
 ## Deshacer
 
-Borra `dinput.dll` (y `toca_fix.ini`) de la carpeta del juego. No se modifica nada más. Si hiciste una copia `.bak` de un fichero que el instalador reemplazó, renómbrala de nuevo (activa *Ver -> Mostrar -> Extensiones de nombre de archivo* en el Explorador).
+Borra `dinput.dll`, `toca_fix.ini` y la carpeta `NeoPatch` de la carpeta del juego. No se modifica nada más. Si hiciste una copia `.bak` de un fichero que el instalador reemplazó, renómbrala de nuevo (activa *Ver -> Mostrar -> Extensiones de nombre de archivo* en el Explorador).
 
 ## Problemas frecuentes
 
@@ -170,6 +184,7 @@ Borra `dinput.dll` (y `toca_fix.ini`) de la carpeta del juego. No se modifica na
 | La ventana negra se cierra al instante | Abre `Install-TocaFix.bat` desde la carpeta descomprimida, no desde dentro del zip. |
 | El juego se cierra al arrancar con `0xC0000096` | `dinput.dll` no está junto a `tourcars.exe`, o arrancas el juego desde otra copia de la carpeta. |
 | Los vídeos salen negros o faltan | Comprueba que ambos AVI estén en `Video` y activa `SystemHookFlags = gdi` en `[GeneralExt]` de `dgVoodoo.conf`. |
+| No hay música | Comprueba `Music=1` en `toca_fix.ini` y las cinco pistas `trackNN.wav` en `NeoPatch\Music`. Si la extracción falló, abre el `informe-musica-*.zip` de `NeoPatch`. |
 | Un antivirus protesta | Una DLL que emula instrucciones del procesador puede parecer rara a un antivirus. El código fuente está en `src/portio.c` y puedes compilarla tú. |
 
 ## Comprueba tu descarga
@@ -188,9 +203,9 @@ En Windows PowerShell: `Get-FileHash .\neopatch_toca_touring_car-vX.Y.Z.zip` y c
 ```
 src/portio.c           la DLL proxy (emulación de puertos VGA + opciones)
 tests/portio_test.c    el autotest
-installer/             Install-TocaFix.bat / .ps1 y un toca_fix.ini de ejemplo
+installer/             Install-TocaFix.bat / .ps1, Extract-CD.ps1 (música) y un toca_fix.ini de ejemplo
 scripts/               build-release.sh, extract-changelog.sh, check-no-binaries.sh, harden-repo.sh
-build.sh               compila build/dinput.dll y build/portio_test.exe
+build.sh               compila build/dinput.dll, build/cd_extract.exe y build/portio_test.exe
 .github/               workflows de CI, release y CodeQL, CODEOWNERS, SECURITY.md, plantilla de PR, Dependabot
 ```
 

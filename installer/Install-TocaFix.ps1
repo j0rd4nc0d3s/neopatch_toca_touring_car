@@ -9,7 +9,9 @@
     3. Copia SOLO lo que falta (DATA, fe, help, Video, voces del idioma elegido, DLL).
        Nunca sobrescribe un fichero existente (asi no se deshace un parche).
     4. Aplica el parche 1.1a (lo aporta el usuario; no se distribuye aqui).
-    5. Instala dinput.dll (emulador de puertos VGA) y toca_fix.ini.
+    5. Instala dinput.dll (emulador de puertos VGA), opcionalmente la musica original (desde tu CD,
+       una imagen NRG/CUE o una carpeta de WAV, con Extract-CD.ps1) y toca_fix.ini.
+       Las opciones que ya tuviera toca_fix.ini se conservan.
     6. Crea un acceso directo con el icono del juego (y opcionalmente en el escritorio).
   dgVoodoo es un paso manual y voluntario: este script no lo toca.
 
@@ -28,6 +30,8 @@ param(
     [ValidateSet('ask','yes','no')][string]$Discless = 'ask',
     [ValidateSet('ask','yes','no')][string]$DesktopShortcut = 'ask',
     [string]$CdDrive,
+    [ValidateSet('ask','no','CD','Image','Wav')][string]$Music = 'ask',
+    [string]$MusicSource,
     [switch]$SkipPatch,
     [switch]$Yes,
     [switch]$DryRun
@@ -223,7 +227,7 @@ if ($SkipPatch) {
 }
 
 # ------------------------------------------------------------- 5. DLL + ini ---
-Step '5/6  dinput.dll (emulador de puertos VGA) y toca_fix.ini'
+Step '5/6  dinput.dll (emulador de puertos VGA), musica y toca_fix.ini'
 if (-not $DllPath) {
     foreach ($c in (Join-Path $PSScriptRoot 'dinput.dll'), (Join-Path $PSScriptRoot '..\build\dinput.dll')) {
         if (Test-Path -LiteralPath $c) { $DllPath = $c; break }
@@ -252,25 +256,72 @@ $useDiscless = switch ($Discless) {
     'yes' { $true } 'no' { $false }
     default { Ask-YesNo 'Opcional: jugar SIN el CD (solo si tienes el juego original; el juego usara los ficheros de esta carpeta)?' $false }
 }
-$ini = Join-Path $GameDir 'toca_fix.ini'
-$wide = 0
-if (Test-Path -LiteralPath $ini) {
-    $inFix = $false
-    foreach ($line in Get-Content -LiteralPath $ini) {
-        if ($line -match '^\s*\[([^\]]+)\]') { $inFix = $Matches[1] -eq 'toca-fix' }
-        elseif ($inFix -and $line -match '^\s*Widescreen\s*=\s*([01])\s*(?:;.*)?$') {
-            $wide = [int]$Matches[1]
-            break
+# Musica: cinco WAV en NeoPatch\Music, comprobados por cd_extract.exe (longitudes y huellas del CD original).
+$musicDir = Join-Path $GameDir 'NeoPatch\Music'
+function Test-Music {
+    $sizes = @{2=34348652; 3=56262236; 4=53091740; 5=59555036; 6=55457852}
+    foreach ($t in 2..6) {
+        $f = Join-Path $musicDir ('track{0:D2}.wav' -f $t)
+        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { return $false }
+        $n = (Get-Item -LiteralPath $f).Length
+        if ($n -ne $sizes[$t] -and -not ($t -eq 6 -and $n -eq 55460204)) { return $false }
+    }
+    return $true
+}
+$musicOn = $false
+if (Test-Music) {
+    Say 'La musica ya esta instalada en NeoPatch\Music.'
+    $musicOn = $true
+} else {
+    $mode = $Music
+    if ($mode -eq 'ask') {
+        $want = if ($Yes) { $false } else { Ask-YesNo 'Opcional: recuperar la musica original (CD, imagen NRG/CUE o carpeta de WAV)?' $true }
+        $mode = if ($want) { '' } else { 'no' }
+    }
+    if ($mode -ne 'no') {
+        if (Test-Path -LiteralPath $musicDir) {
+            Warn "$musicDir existe pero no tiene las cinco pistas correctas. Renombrala o borrala y vuelve a ejecutar el instalador."
+        } elseif ($DryRun) {
+            Say "  [dry-run] extraer la musica en $musicDir"
+        } else {
+            $extractArgs = @{ Headless = $true; Root = (Join-Path $GameDir 'NeoPatch') }
+            if ($mode) { $extractArgs.Mode = $mode }
+            if ($MusicSource) { $extractArgs.Source = $MusicSource }
+            try {
+                & (Join-Path $PSScriptRoot 'Extract-CD.ps1') @extractArgs | Out-Null
+                $musicOn = Test-Music
+            } catch {
+                Warn "No se ha instalado la musica ($($_.Exception.Message)). El juego funciona igual, sin musica."
+            }
         }
     }
 }
-$iniText = "[toca-fix]`r`nLog=0`r`nDisclessMode=$([int]$useDiscless)`r`nWidescreen=$wide`r`n"
+
+# toca_fix.ini: solo se cambian DisclessMode y Music; el resto de opciones se conserva.
+$ini = Join-Path $GameDir 'toca_fix.ini'
+$lines = [Collections.Generic.List[string]]::new()
+if (Test-Path -LiteralPath $ini) { foreach ($l in Get-Content -LiteralPath $ini) { $lines.Add($l) } }
+$start = -1
+for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*\[toca-fix\]\s*$') { $start = $i; break } }
+if ($start -lt 0) { $lines.Add('[toca-fix]'); $start = $lines.Count - 1 }
+$end = $lines.Count
+for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*\[') { $end = $i; break } }
+$values = [ordered]@{ DisclessMode = [int]$useDiscless; Music = [int]$musicOn }
+foreach ($k in $values.Keys) {
+    $found = $false
+    for ($i = $start + 1; $i -lt $end; $i++) {
+        if ($lines[$i] -match ('^\s*' + $k + '\s*=')) { $lines[$i] = "$k=$($values[$k])"; $found = $true }
+    }
+    if (-not $found) { $lines.Insert($end, "$k=$($values[$k])"); $end++ }
+}
+$iniText = ($lines -join "`r`n") + "`r`n"
+$summary = "DisclessMode=$([int]$useDiscless), Music=$([int]$musicOn)"
 if ((Test-Path -LiteralPath $ini) -and ((Get-Content -LiteralPath $ini -Raw) -eq $iniText)) {
-    Say 'toca_fix.ini ya tiene esa configuracion.'
+    Say "toca_fix.ini ya tiene esa configuracion ($summary)."
 } else {
     Backup-IfWanted $ini 'toca_fix.ini'
-    if ($DryRun) { Say "  [dry-run] escribir $ini (DisclessMode=$([int]$useDiscless))" }
-    else { [IO.File]::WriteAllText($ini, $iniText, [Text.Encoding]::ASCII); Say "toca_fix.ini escrito (DisclessMode=$([int]$useDiscless))." }
+    if ($DryRun) { Say "  [dry-run] escribir $ini ($summary)" }
+    else { [IO.File]::WriteAllText($ini, $iniText, [Text.Encoding]::ASCII); Say "toca_fix.ini escrito ($summary)." }
 }
 
 # --------------------------------------------------------------- 6. acceso ---

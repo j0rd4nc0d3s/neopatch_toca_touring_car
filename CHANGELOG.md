@@ -8,13 +8,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-19
+
 ### English
 
-- Documented the dgVoodoo2 GDI setting that restored both original startup videos on the Windows 11 test PC.
+- Original music without the CD (`Music=1`, 1.1a exe only). The installer can copy the five audio tracks from your original CD, an NRG or BIN/CUE image or a folder of WAVs to `NeoPatch\Music`. Every track is checked by length and SHA-256 fingerprints before it is written. An ISO is refused because it has no audio. No music is distributed.
+- Tested on Windows 11: extraction from the physical CD and from an NRG image, and music in the menus and in races without the CD.
+- The installer now keeps every existing `toca_fix.ini` option on a reinstall and only changes `DisclessMode` and `Music`.
+- Documented the dgVoodoo2 GDI setting that restored both original startup videos on the Windows 11 test PC, with a reference `dgVoodoo.conf`.
 
 ### Español
 
-- Documentada la opción GDI de dgVoodoo2 que recuperó ambos vídeos originales de inicio en el equipo de pruebas con Windows 11.
+- Música original sin el CD (`Music=1`, solo con el exe 1.1a). El instalador puede copiar las cinco pistas de audio de tu CD original, de una imagen NRG o BIN/CUE o de una carpeta de WAV a `NeoPatch\Music`. Cada pista se comprueba por longitud y huellas SHA-256 antes de escribirla. Una ISO se rechaza porque no tiene audio. No se distribuye ninguna música.
+- Probado en Windows 11: extracción desde el CD físico y desde una imagen NRG, y música en los menús y en carrera sin el CD.
+- Al repetir la instalación se conservan todas las opciones de `toca_fix.ini`; solo cambian `DisclessMode` y `Music`.
+- Documentada la opción GDI de dgVoodoo2 que recuperó ambos vídeos originales de inicio en el equipo de pruebas con Windows 11, con un `dgVoodoo.conf` de referencia.
 
 ## [1.2.0] - 2026-12-19
 
@@ -92,7 +100,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Los vídeos Indeo IV41 no se reproducen, salvo la intro de Codemasters.
 - El paso del parche y el arranque del juego desde una instalación limpia aún no se han probado de extremo a extremo.
 
-[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/releases/tag/v1.0.0
