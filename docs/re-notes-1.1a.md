@@ -265,3 +265,30 @@ ese arranque. No se generaliza a equipos que carezcan de un decodificador compat
 
 Decisión de cierre: documentar el ajuste y conservar la reproducción del juego. Los experimentos
 con FFmpeg, escalado MCI y redirección de archivos quedan en la rama local de pruebas.
+
+## Fase 4B · Música (investigación preliminar)
+- La música usa la API *Red Book* de Miles: importaciones `_AIL_redbook_*` de `mss32.dll` (IAT 0x6364e4..0x6364fc):
+  `open` 0x6364fc, `play` 0x6364f8, `track_info` 0x6364f4, `stop` 0x6364f0, `close` 0x6364ec, `set_volume` 0x6364e8,
+  `status` 0x6364e4. `mss32.dll` importa `mciSendCommandA`, lo que sugiere MCI `cdaudio`.
+- Envoltorios del juego: abrir 0x47a217 (`AIL_redbook_open(0)`; sin unidad devuelve 0 y no hay música, sin error),
+  reproducir 0x47a268(pista, volumen, ms, 1), parar 0x47a315, cerrar 0x47a363, volumen 0x47a3a1 y el
+  *pulso* 0x47a3c4 (llamado desde 0x44a27c, 0x44a368 en carrera y 0x4634ad en menús): pasado
+  (fin - inicio + 2000 ms) consulta `status`; si vale 3 (parado) vuelve a reproducir la pista (bucle).
+- Pista de menús: 2 (0x468b90). Selección de pistas 3 a 6
+  (véase el detalle inferior). Tabla de duraciones (palabras, ×100 ms) en 0x4af022: pista 3 = 3169, 4 = 2989,
+  5 = 3355, 6 = 3124, que son unos 2 s menos que las duraciones reales del NRG.
+- `TOCA.nrg` (627.720.830 bytes, NRG v2): contiene 6 pistas. La 1 es de datos (2048 B/sector, ISO) y las
+  **pistas 2 a 6 son CD-DA de 2352 B/sector** con señal real (RMS de 3300 a 3900 sobre 32767; picos de 19000 a 25000).
+  Duraciones: 194,7 s, 318,9 s, 301,0 s, 337,6 s y 314,4 s (24 min 27 s en total, unos 259 MB en PCM).
+  La carpeta `toca_cd` extraída **no contiene pistas CD-DA** (solo la pista de datos), igual que cualquier ISO.
+- Pendiente de comprobar en juego: qué pista suena en cada pantalla y en cada circuito.
+
+### Selección de pista en el ejecutable 1.1a
+
+- En 0x426ed0, si el campo de 32 bits en EDX+4 vale 1, se usa el índice de 16 bits en
+  EDX+0x5f4 para leer 0x4ae798 (3,4,5,6 repetidos tres veces). En el otro caso se usa
+  el índice de 32 bits en EDX+0x1c para leer 0x4ae7a8 (3,4,5,6,3,4,5,6,3,4).
+  Ambas ramas llegan a 0x426f0e. Falta identificar el significado de los índices y la modalidad.
+- 0x449c60 lee directamente el byte de 0x4ae799 (4 en disco) y 0x449c80 llama a 0x47a268
+  con volumen 100. Falta identificar la pantalla o evento y descartar cambios en memoria.
+- Las otras llamadas directas localizadas a 0x47a268 son 0x468b90 y 0x47a435.
