@@ -466,3 +466,14 @@ NRG: no hay todavía un BIN/CUE real de otro programa de grabación. Pendiente:
 validación del lanzador M5 en Windows (los diálogos de PowerShell no se pueden
 ejecutar en el Mac). Las rutas con caracteres fuera de la página de códigos ANSI
 no están soportadas por el extractor.
+
+### M5 · Validación en Windows (19 de diciembre de 2026)
+
+Opción 2 del lanzador con la NRG sin montar: estructura 1..6, fin 290004, las
+cinco huellas con desplazamiento 0 y sin intercambio de bytes. Los SHA-256 de
+los cinco WAV del informe de las 20:36 coinciden con los WAV canónicos
+reconstruidos en el Mac a partir de la NRG. El ZIP de juego de las 20:36 registra
+la secuencia 2 → 6 → 2 → 3 → 2, siempre con `play -> 1`, `waveOut end rc=0`
+y cierre ordenado (salida 0). Quedan confirmadas en juego las pistas 2, 3, 4
+(M2) y 6. La pista 5 (Thruxton, Croft) sigue confirmada solo por análisis
+estático. La importación de una carpeta de WAV no se ha probado en Windows.
