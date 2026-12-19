@@ -477,3 +477,8 @@ la secuencia 2 → 6 → 2 → 3 → 2, siempre con `play -> 1`, `waveOut end rc
 y cierre ordenado (salida 0). Quedan confirmadas en juego las pistas 2, 3, 4
 (M2) y 6. La pista 5 (Thruxton, Croft) sigue confirmada solo por análisis
 estático. La importación de una carpeta de WAV no se ha probado en Windows.
+
+## 1.3.0: from-scratch Windows validation (2026-12-19)
+
+- Fresh game install on Windows 11, then the 1.3.0 release zip installer (`PRUEBA-1.3.0.zip`), accepting every proposal: recommended `toca_fix.ini` (DisclessMode, Music, Widescreen, Race60FPS, RainTiming, DrawDistance=3, OpponentDetail, OpponentGrid), music extracted by the installer, files picked in Explorer windows.
+- Reported by the user with dgVoodoo2 (`SystemHookFlags = gdi`): installation OK, graphics enhancements OK, music OK, startup videos OK. No logs were requested for this closing check.

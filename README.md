@@ -106,7 +106,7 @@ The game plays its music as CD audio tracks, which Windows 10/11 no longer does 
 - An **ISO** does not work: it holds only the data track, without the music. The installer explains this and carries on without music.
 - The length and SHA-256 fingerprints of every track are checked before writing. If anything does not match, nothing is installed and the game runs as before, without music. A `informe-musica-*.zip` report with no audio or paths is left in `NeoPatch`.
 - To redo it, delete `NeoPatch\Music` and run the installer again. If the five tracks are already there, they are not extracted again.
-- **Tested on Windows 11 with the 1.1a exe:** extraction from the physical CD and from an NRG image; music in the menus, Donington and Silverstone without the CD.
+- **Tested on Windows 11 with the 1.1a exe:** extraction from the physical CD and from an NRG image; music in the menus, Donington and Silverstone without the CD. A from-scratch install with the 1.3.0 installer, the recommended settings and dgVoodoo2 was checked: graphics enhancements, music and startup videos.
 
 ### Play without the disc (`DisclessMode`, optional)
 

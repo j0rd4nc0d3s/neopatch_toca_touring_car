@@ -13,7 +13,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### English
 
 - Original music without the CD (`Music=1`, 1.1a exe only). The installer can copy the five audio tracks from your original CD, an NRG or BIN/CUE image or a folder of WAVs to `NeoPatch\Music`. Every track is checked by length and SHA-256 fingerprints before it is written. An ISO is refused because it has no audio. No music is distributed.
-- Tested on Windows 11: extraction from the physical CD and from an NRG image, and music in the menus and in races without the CD.
+- Tested on Windows 11: extraction from the physical CD and from an NRG image, and music in the menus and in races without the CD. A from-scratch install with the 1.3.0 installer and the recommended settings was checked with dgVoodoo2: graphics enhancements, music and startup videos.
 - The installer asks about every enhancement (16:9, 60 FPS, rain, draw distance, opponent detail) and about playing without the CD. Enter accepts the value already in `toca_fix.ini` (a missing option counts as off) or, on a new install, the recommended one; `toca_fix.ini` now ships with the recommended values. Options it does not ask about are kept.
 - Files and folders (game, CD or mounted ISO, 1.1a patch, disc image) are chosen in a File Explorer window instead of typing paths.
 - At the end the installer reminds you that these enhancements need dgVoodoo2.
@@ -22,7 +22,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Español
 
 - Música original sin el CD (`Music=1`, solo con el exe 1.1a). El instalador puede copiar las cinco pistas de audio de tu CD original, de una imagen NRG o BIN/CUE o de una carpeta de WAV a `NeoPatch\Music`. Cada pista se comprueba por longitud y huellas SHA-256 antes de escribirla. Una ISO se rechaza porque no tiene audio. No se distribuye ninguna música.
-- Probado en Windows 11: extracción desde el CD físico y desde una imagen NRG, y música en los menús y en carrera sin el CD.
+- Probado en Windows 11: extracción desde el CD físico y desde una imagen NRG, y música en los menús y en carrera sin el CD. Se comprobó una instalación desde cero con el instalador 1.3.0 y los valores recomendados, con dgVoodoo2: mejoras gráficas, música y vídeos de inicio.
 - El instalador pregunta por cada mejora (16:9, 60 FPS, lluvia, distancia de dibujado, detalle de rivales) y por jugar sin el CD. Enter acepta el valor que ya tenga `toca_fix.ini` (si falta una opción, cuenta como desactivada) o, en una instalación nueva, el recomendado; `toca_fix.ini` trae ahora los valores recomendados. Se conservan las opciones por las que no pregunta.
 - Los ficheros y carpetas (juego, CD o ISO montada, parche 1.1a, imagen de disco) se eligen en una ventana del Explorador, sin escribir rutas.
 - Al terminar, el instalador recuerda que estas mejoras necesitan dgVoodoo2.
