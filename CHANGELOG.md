@@ -8,13 +8,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-19
+
 ### English
 
+- The `v1.3.1` tag was pushed before this section existed, so it has no release; 1.3.2 contains those changes.
 - Removed the music prototype scripts used during development (M0–M5); the installer and `cd_extract.exe` replace them.
 - README: the game is enjoyable at both 30 and 60 FPS in play-testing (wet handling is still not compared under controlled conditions), and music was checked on several circuits.
 
 ### Español
 
+- La etiqueta `v1.3.1` se subió antes de que existiera esta sección y no tiene release; la 1.3.2 incluye esos cambios.
 - Eliminados los scripts prototipo de música usados durante el desarrollo (M0–M5); los sustituyen el instalador y `cd_extract.exe`.
 - README: en las pruebas de juego es disfrutable a 30 y a 60 FPS (la conducción en mojado sigue sin compararse en condiciones controladas) y la música se comprobó en varios circuitos.
 
@@ -114,7 +118,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Los vídeos Indeo IV41 no se reproducen, salvo la intro de Codemasters.
 - El paso del parche y el arranque del juego desde una instalación limpia aún no se han probado de extremo a extremo.
 
-[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.3.0...v1.3.2
 [1.3.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/j0rd4nc0d3s/neopatch_toca_touring_car/compare/v1.0.0...v1.1.0
