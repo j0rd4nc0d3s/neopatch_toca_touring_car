@@ -42,9 +42,11 @@ static int copy_pcm(FILE *f,ReadSectors read_fn,void *ctx,unsigned start,unsigne
     }
     return 1;
 }
-static int write_track(FILE *f,ReadSectors read_fn,void *ctx,int t,unsigned start,int swap)
+static int write_track(FILE *f,ReadSectors read_fn,void *ctx,int t,unsigned start,unsigned end,int swap)
 {
-    uint32_t len=track_bytes(t),riff=len+36;
+    if (t<2 || t>6 || end<=start || end-start>30000) return 0;
+    uint32_t len=(end-start)*2352,riff=len+36;
+    if (len!=track_bytes(t) && len!=physical_bytes(t)) return 0;
     return fwrite("RIFF",1,4,f)==4 && fwrite(&riff,1,4,f)==4 &&
         fwrite(pcm_format,1,32,f)==32 && fwrite(&len,1,4,f)==4 &&
         copy_pcm(f,read_fn,ctx,start,len/2352,swap);

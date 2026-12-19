@@ -394,3 +394,13 @@ demuestran que un disco físico se pueda leer en ninguna de ellas.
 
 La comprobación de la NRG de referencia pertenece al extractor privado de M2.
 El SHA-256 obligatorio de tourcars.exe 1.1a es independiente y se conserva.
+
+### M4.1 y M4.2 · CD físico
+
+El informe del 19 de diciembre a las 19:20 muestra error 21 en E y tres lecturas
+idénticas de la TOC de G. LBA de audio 209368, 223972, 247893, 270466, 295787
+y lead-out 319367. Las pistas 2–5 tienen la duración de la NRG y la 6 suma un
+sector (23580 sectores). M4.1 rechazó la TOC antes de solicitar audio. M4.2
+admite esta tabla, mantiene la verificación de muestras y conserva los 2352
+bytes adicionales. En Wine se simuló la TOC con PCM de la NRG y un sector
+marcador. No hay evidencia todavía sobre el contenido de ese sector físico.

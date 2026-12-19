@@ -19,7 +19,7 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0Herramientas\
 if errorlevel 1 pause
 BAT
 cat > "$stage/M4/LEEME.txt" <<'TXT'
-M4.1 - CD original. Extrae todo en una carpeta local nueva con 1 GB libre.
+M4.2 - CD original. Extrae todo en una carpeta local nueva con 1 GB libre.
 1. Inserta el CD fisico, cierra reproductores y ejecuta 1-EXTRAER.bat.
 Si hay varias copias compatibles, indica la letra del lector. Puede tardar varios minutos.
 No retires el CD ni cierres la consola hasta que aparezca ENVIAR-M4-....zip.
@@ -31,7 +31,7 @@ Envia solo los ZIP ENVIAR-M4-*.zip, nunca los WAV ni la carpeta Music.
 Tu instalacion no cambia. Conserva Music para no repetir la extraccion.
 TXT
 perl -pi -e 's/\r?\n/\r\n/' "$stage/M4/"*.bat "$stage/M4/"*.txt "$out/"*.ps1
-(cd "$stage" && COPYFILE_DISABLE=1 zip -qr NeoPatch-M4.1.zip M4)
-mv "$stage/NeoPatch-M4.1.zip" build/
-unzip -tq build/NeoPatch-M4.1.zip
+(cd "$stage" && COPYFILE_DISABLE=1 zip -qr NeoPatch-M4.2.zip M4)
+mv "$stage/NeoPatch-M4.2.zip" build/
+unzip -tq build/NeoPatch-M4.2.zip
 echo "$out"

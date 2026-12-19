@@ -149,7 +149,7 @@ static int extract(Reader *r,Disc *d)
         printf("Extrayendo %s LBA=%u\n",path,d->lba[t]);
         FILE *f=fopen(path,"wbx");
         if (!f) { perror("WAV"); return 0; }
-        int ok=write_track(f,raw,r,t,d->lba[t],swap);
+        int ok=write_track(f,raw,r,t,d->lba[t],d->lba[t+1],swap);
         if (fclose(f) || !ok) return 0;
     }
     return toc(r->h,&current) && same_disc(d,&current);

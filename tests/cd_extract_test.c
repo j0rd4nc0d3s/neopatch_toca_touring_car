@@ -40,7 +40,7 @@ int main(int argc,char **argv)
             char path[1024];
             snprintf(path,sizeof path,"%s/track%02d.wav",argv[2],t);
             f=fopen(path,"wbx");
-            assert(f && write_track(f,source,NULL,t,music_lba[t-2],0));
+            assert(f && write_track(f,source,NULL,t,music_lba[t-2],music_lba[t-1],0));
             assert(!fclose(f));
         }
         fclose(image);

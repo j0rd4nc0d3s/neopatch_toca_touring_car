@@ -5,6 +5,13 @@
 
 extern void tf_log_str(const char *);
 static HANDLE worker;
+static const unsigned *toc_lba=music_lba;
+unsigned wave_ms(int t) { return toc_lba[t-2]*1000u/75; }
+int wave_range(unsigned start,unsigned end)
+{
+    for (int t=2;t<=6;t++) if (start==wave_ms(t) && end==wave_ms(t+1)) return t;
+    return 0;
+}
 static volatile LONG cancel, volume=127, unavailable;
 static wchar_t paths[5][MAX_PATH];
 enum { BLOCKS=4, SAMPLES=2205*2 }; /* 4 x 50 ms, stereo */
@@ -18,7 +25,7 @@ static HANDLE open_track(int t)
     unsigned char h[44];
     DWORD read;
     LARGE_INTEGER size;
-    if (GetFileSizeEx(f,&size) && size.QuadPart==track_bytes(t)+44 &&
+    if (GetFileSizeEx(f,&size) && size.HighPart==0 &&
         ReadFile(f,h,sizeof h,&read,NULL) && read==sizeof h && valid_wav(h,size.LowPart,t)) return f;
     CloseHandle(f);
     return NULL;
@@ -37,6 +44,7 @@ int wave_ready(void)
         if (n<0 || n>=MAX_PATH) return 0;
         HANDLE f=open_track(t);
         if (!f) return 0;
+        if (t==6) toc_lba=GetFileSize(f,NULL)==physical_bytes(6)+44 ? physical_lba : music_lba;
         CloseHandle(f);
     }
     return 1;
@@ -49,7 +57,7 @@ static DWORD WINAPI stream(void *arg)
     if (!f) { tf_log_str("music: WAV unavailable\r\n"); return 1; }
     WAVEFORMATEX fmt={WAVE_FORMAT_PCM,2,44100,176400,4,16,0};
     HWAVEOUT out=NULL;
-    unsigned left=track_bytes(t), prepared=0, next=0, pending=0;
+    unsigned left=GetFileSize(f,NULL)-44, prepared=0, next=0, pending=0;
     MMRESULT rc=waveOutOpen(&out,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL);
     if (rc) goto finish;
     memset(blocks,0,sizeof blocks);

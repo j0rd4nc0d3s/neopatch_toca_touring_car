@@ -39,8 +39,9 @@ static inline int parse_msf(const unsigned char *p,size_t n,Disc *d)
 static inline int reference_disc(const Disc *d)
 {
     if (d->first!=1 || d->last!=6 || !(d->control[1]&4) || d->lba[1]) return 0;
+    int physical=!memcmp(d->lba+2,physical_lba,sizeof physical_lba);
     for (int t=2;t<=6;t++)
-        if ((d->control[t]&4) || d->lba[t+1]-d->lba[t]!=music_lba[t-1]-music_lba[t-2]) return 0;
+        if ((d->control[t]&4) || (!physical && d->lba[t+1]-d->lba[t]!=music_lba[t-1]-music_lba[t-2])) return 0;
     return 1;
 }
 static inline int same_disc(const Disc *a,const Disc *b) { return !memcmp(a,b,sizeof *a); }

@@ -16,6 +16,11 @@ int main(void)
     memcpy(h+40,&len,4);
     assert(valid_wav(h,len+44,2));
     assert(!valid_wav(h,len+43,2));
+    len=55460160; riff=len+36;
+    memcpy(h+4,&riff,4);
+    memcpy(h+40,&len,4);
+    assert(valid_wav(h,len+44,6) && !valid_wav(h,len+44,5));
+    assert(!valid_wav(h,len+44+2352,6));
     h[24]=0;
     assert(!valid_wav(h,len+44,2));
 }

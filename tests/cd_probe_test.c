@@ -13,6 +13,13 @@ int main(void)
     entry(raw+4,1,0);
     for(int i=0;i<6;i++) entry(raw+12+i*8,i==5?170:i+2,music_lba[i]);
     assert(parse_disc(raw,sizeof raw,&disc) && reference_disc(&disc));
+    const unsigned physical[]={209368,223972,247893,270466,295787,319367};
+    for (int i=0;i<6;i++) entry(raw+12+i*8,i==5?170:i+2,physical[i]);
+    assert(parse_disc(raw,60,&after) && reference_disc(&after));
+    assert(!same_disc(&disc,&after));
+    raw[59]++;
+    assert(parse_disc(raw,60,&after) && !reference_disc(&after));
+    for (int i=0;i<6;i++) entry(raw+12+i*8,i==5?170:i+2,music_lba[i]);
     assert(!parse_disc(raw,59,&after));
     raw[59]++;
     assert(parse_disc(raw,60,&after) && !reference_disc(&after) && !same_disc(&disc,&after));

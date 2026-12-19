@@ -19,7 +19,8 @@ static DWORD record(const char *event,DWORD a,DWORD b,DWORD result)
 }
 #ifdef MUSIC_LOCAL
 #include "music_pcm.h"
-extern int wave_ready(void);
+extern int wave_ready(void), wave_range(unsigned,unsigned);
+extern unsigned wave_ms(int);
 extern DWORD wave_status(void), wave_stop(void), wave_play(int);
 extern void wave_volume(DWORD);
 static int token;
@@ -59,8 +60,8 @@ static void WINAPI info_cb(DWORD h,DWORD track,DWORD *start,DWORD *end)
 #ifdef MUSIC_LOCAL
     if (h==LOCAL_ID) {
         int ok=track>=2 && track<=6;
-        if (start) *start=ok ? track_ms(track) : 0;
-        if (end) *end=ok ? track_ms(track+1) : 0;
+        if (start) *start=ok ? wave_ms(track) : 0;
+        if (end) *end=ok ? wave_ms(track+1) : 0;
         record("track/start/end",track,start ? *start : 0,end ? *end : 0);
         return;
     }
@@ -71,7 +72,7 @@ static void WINAPI info_cb(DWORD h,DWORD track,DWORD *start,DWORD *end)
 static DWORD WINAPI play_cb(DWORD h,DWORD start,DWORD end)
 {
 #ifdef MUSIC_LOCAL
-    if (h==LOCAL_ID) return record("play",start,end,wave_play(track_range(start,end)));
+    if (h==LOCAL_ID) return record("play",start,end,wave_play(wave_range(start,end)));
 #endif
     return record("play",start,end,((Three)original[5])(h,start,end));
 }
