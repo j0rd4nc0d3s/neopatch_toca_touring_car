@@ -15,5 +15,6 @@ gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/cd_probe_test.c
 "$OUT"
 gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/cd_extract_test.c
 "$OUT"
-gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/cd_image_test.c src/sha256.c
+# fseeko/ftello/off_t are POSIX, not C99: glibc hides them under -std=c99 without these macros.
+gcc -std=c99 -D_POSIX_C_SOURCE=200809L -D_FILE_OFFSET_BITS=64 -Wall -Wextra -Werror -o "$OUT" tests/cd_image_test.c src/sha256.c
 "$OUT"
