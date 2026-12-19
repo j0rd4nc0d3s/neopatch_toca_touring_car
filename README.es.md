@@ -131,6 +131,8 @@ Para ver los vídeos de inicio, activa `gdi` en la sección `[GeneralExt]` de `d
 SystemHookFlags = gdi
 ```
 
+La [configuración de referencia del PC de pruebas](docs/examples/dgVoodoo.conf.example) conserva todos los ajustes usados en 4K, incluido el filtrado anisotrópico 16×. Para probarla, guarda una copia de tu configuración y copia el ejemplo junto a `tourcars.exe` con el nombre `dgVoodoo.conf`. Ajusta `Resolution` en `[DirectX]` a tu pantalla.
+
 ## Jugar con mejores gráficos (dgVoodoo, opcional)
 
 Es un paso manual que el instalador no hace. Descarga dgVoodoo2 de su propia página y copia `DDraw.dll`, `D3DImm.dll` y `dgVoodoo.conf` junto a `tourcars.exe`. Hazlo **después** de ejecutar el instalador. Se han probado resoluciones como 1600x1200.
