@@ -7,3 +7,5 @@ trap 'rm -f "$OUT"' EXIT
 gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" \
     tests/patchtab_test.c src/sha256.c src/patchtab.c src/patches_1_1a.c src/widescreen.c src/blitguard.c src/race.c
 "$OUT"
+gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/music_test.c
+"$OUT"

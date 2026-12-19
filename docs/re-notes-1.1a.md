@@ -350,3 +350,19 @@ No se debe extrapolar el orden de bytes ni los offsets a otras imágenes.
 o 44100 Hz y reintenta a frecuencias inferiores hasta 11025 Hz. La DLL local
 exporta AIL_open_stream y otras funciones de flujo. Reutilizar ese mezclador
 podría reducir la fidelidad de CD-DA o vincular el volumen musical a los efectos.
+
+### M0 y M1 · Preparación de la referencia
+
+La ruta que pide la pista 4 a volumen 100 incluye en 0x4498a1 la dirección
+0x4af240 de DATA/CHAMPFIN.BFP. Sugiere el final del campeonato, pendiente de
+confirmación en juego. Las siete importaciones stdcall tienen sufijos de pila
+@4, @8, @4, @4, @16, @12 y @4 en orden de IAT ascendente. M0 registra las llamadas
+reales. Los valores tras la flecha para close y track/start/end son respectivamente
+un marcador cero y el final del intervalo. Sin una unidad accesible, open puede
+fallar e impedir que se observen las peticiones posteriores.
+
+El extractor de prueba limita la entrada mediante SHA-256 a la NRG verificada.
+Lee los límites de DAOX y los coteja con CUEX. La prueba local cotejó por SHA-256
+el PCM de cada WAV con el intervalo independiente de la tabla anterior y comprobó
+la reutilización de las cinco salidas. No se distribuye el PCM. Quedan pendientes
+otras variantes de imagen, casos sintéticos adicionales y la escucha en Windows.
