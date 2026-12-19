@@ -8,6 +8,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### English
+
+- Documented the dgVoodoo2 GDI setting that restored both original startup videos on the Windows 11 test PC.
+
+### Español
+
+- Documentada la opción GDI de dgVoodoo2 que recuperó ambos vídeos originales de inicio en el equipo de pruebas con Windows 11.
+
 ## [1.2.0] - 2026-12-19
 
 ### English

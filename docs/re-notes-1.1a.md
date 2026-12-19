@@ -250,3 +250,18 @@ confirmed both existing camera controls. No camera issue was reported.
 No trial J log or controlled wet-skid comparison was available for review.
 Keep J as the visual reference. The README uses its five race settings
 and leaves logging, disc mode and widescreen to the user.
+
+## Fase 4A cerrada · Validación en Windows 11 (2026-12-19)
+
+El usuario activó `SystemHookFlags = gdi` en `[GeneralExt]` de `dgVoodoo.conf` y arrancó
+desde su acceso habitual, con la DLL que ya tenía instalada. Vio ambos vídeos completos
+a pantalla completa con sonido. La configuración de dgVoodoo2 explica que se pueda presentar
+contenido GDI del reproductor AVI. La opción no instala un decodificador.
+
+La prueba temporal con YUY2 y GDI se quedó en negro sin sonido y requirió cierre forzado.
+La causa del bloqueo permanece desconocida. La reproducción validada corresponde al arranque
+habitual, sin conversión adicional. No se verificaron los hashes de la DLL ni de los AVI en
+ese arranque. No se generaliza a equipos que carezcan de un decodificador compatible.
+
+Decisión de cierre: documentar el ajuste y conservar la reproducción del juego. Los experimentos
+con FFmpeg, escalado MCI y redirección de archivos quedan en la rama local de pruebas.

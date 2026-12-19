@@ -124,6 +124,13 @@ ExtraEnumeratedResolutions = 854x480
 
 Con `Log=1`, cada arranque sobrescribe `toca_portio.log`. Guárdalo antes de volver a abrir el juego.
 
+Para ver los vídeos de inicio, activa `gdi` en la sección `[GeneralExt]` de `dgVoodoo.conf`. Si ya hay otras opciones en `SystemHookFlags`, añade `gdi` separado por una coma. En el equipo de pruebas con Windows 11, ambos vídeos se reprodujeron completos a pantalla completa con sonido, sin convertir los AVI ni cambiar la DLL.
+
+```ini
+[GeneralExt]
+SystemHookFlags = gdi
+```
+
 ## Jugar con mejores gráficos (dgVoodoo, opcional)
 
 Es un paso manual que el instalador no hace. Descarga dgVoodoo2 de su propia página y copia `DDraw.dll`, `D3DImm.dll` y `dgVoodoo.conf` junto a `tourcars.exe`. Hazlo **después** de ejecutar el instalador. Se han probado resoluciones como 1600x1200.
@@ -144,7 +151,6 @@ Verificado:
 
 Limitaciones conocidas:
 
-- **Los vídeos Indeo IV41 no se reproducen**, salvo la intro de Codemasters. Windows registra "requires Indeo IV41 decoders".
 - Sin ruta de CD (`DisclessMode` desactivado y sin disco) el menú de *empezar partida* solo ofrece LAN/COMM, porque las entradas de un jugador necesitan la comprobación de "CD presente".
 - El instalador solo reconoce como "sin parchear" el `tourcars.exe` v1.0 (788.480 bytes); cualquier otra versión se supone ya parcheada.
 
@@ -161,7 +167,7 @@ Borra `dinput.dll` (y `toca_fix.ini`) de la carpeta del juego. No se modifica na
 | *"El origen ... no parece el CD de TOCA"* | La carpeta o unidad debe contener `DATA\` y `speech\pc\`. Monta la ISO o inserta el disco y vuelve a probar. |
 | La ventana negra se cierra al instante | Abre `Install-TocaFix.bat` desde la carpeta descomprimida, no desde dentro del zip. |
 | El juego se cierra al arrancar con `0xC0000096` | `dinput.dll` no está junto a `tourcars.exe`, o arrancas el juego desde otra copia de la carpeta. |
-| Los vídeos salen negros o faltan | Limitación conocida (Indeo IV41), mira arriba. |
+| Los vídeos salen negros o faltan | Comprueba que ambos AVI estén en `Video` y activa `SystemHookFlags = gdi` en `[GeneralExt]` de `dgVoodoo.conf`. |
 | Un antivirus protesta | Una DLL que emula instrucciones del procesador puede parecer rara a un antivirus. El código fuente está en `src/portio.c` y puedes compilarla tú. |
 
 ## Comprueba tu descarga

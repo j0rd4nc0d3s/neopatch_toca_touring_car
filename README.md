@@ -124,6 +124,13 @@ ExtraEnumeratedResolutions = 854x480
 
 With `Log=1`, each launch overwrites `toca_portio.log`. Save a copy before restarting the game.
 
+For startup videos, enable `gdi` in the `[GeneralExt]` section of `dgVoodoo.conf`. If `SystemHookFlags` already contains other flags, append `gdi` with a comma. On the Windows 11 test PC, both videos played in full with sound in fullscreen mode, without converting the AVI files or changing the DLL.
+
+```ini
+[GeneralExt]
+SystemHookFlags = gdi
+```
+
 ## Play with better graphics (dgVoodoo, optional)
 
 This is a manual step that the installer does not do. Download dgVoodoo2 from its own page and copy `DDraw.dll`, `D3DImm.dll` and `dgVoodoo.conf` next to `tourcars.exe`. Do it **after** running the installer. Resolutions such as 1600x1200 have been tried.
@@ -144,7 +151,6 @@ Verified:
 
 Known limitations:
 
-- **Indeo IV41 videos do not play**, except the Codemasters intro. Windows logs "requires Indeo IV41 decoders".
 - Without a CD path (`DisclessMode` off and no disc) the *start game* menu only offers LAN/COMM, because the single-player entries need the "CD present" check.
 - The installer only recognises the v1.0 `tourcars.exe` (788,480 bytes) as "not patched yet"; any other build is assumed to be patched already.
 
@@ -161,7 +167,7 @@ Delete `dinput.dll` (and `toca_fix.ini`) from the game folder. Nothing else is m
 | *"El origen ... no parece el CD de TOCA"* (the source does not look like the TOCA CD) | The folder or drive must contain `DATA\` and `speech\pc\`. Mount the ISO or insert the disc and try again. |
 | The black window closes at once | Open `Install-TocaFix.bat` from the unzipped folder, not from inside the zip. |
 | The game closes at start with `0xC0000096` | `dinput.dll` is not next to `tourcars.exe`, or you start the game from a different copy of the folder. |
-| Videos are black or missing | Known limitation (Indeo IV41), see above. |
+| Videos are black or missing | Check both AVI files in `Video` and enable `SystemHookFlags = gdi` in `[GeneralExt]` of `dgVoodoo.conf`. |
 | An antivirus complains | A DLL that emulates processor instructions can look odd to an antivirus. The source code is in `src/portio.c` and you can build it yourself. |
 
 ## Check your download
