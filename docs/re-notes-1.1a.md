@@ -404,3 +404,19 @@ sector (23580 sectores). M4.1 rechazó la TOC antes de solicitar audio. M4.2
 admite esta tabla, mantiene la verificación de muestras y conserva los 2352
 bytes adicionales. En Wine se simuló la TOC con PCM de la NRG y un sector
 marcador. No hay evidencia todavía sobre el contenido de ese sector físico.
+
+### M4.2 · Extracción física validada en Windows (19 de diciembre de 2026)
+
+G: superó la identificación y las cinco lecturas de muestra repetidas con bloques
+de 16 sectores, sin intercambio de bytes ni desplazamiento en las muestras.
+Se extrajeron los cinco WAV y se publicó Music. Comparación independiente de
+los SHA-256 del informe de las 19:27 con WAV canónicos reconstruidos en memoria
+a partir de la NRG local:
+
+- Pistas 2–5 idénticas en su totalidad.
+- La pista 6 coincide al añadir al PCM de la NRG un sector final de 2352 bytes
+  a cero y ajustar las longitudes RIFF y data. Son 588 muestras estéreo de
+  silencio (1/75 s). Se conserva el sector del CD sin modificarlo.
+
+La coincidencia describe este disco y lector. El informe de extracción no
+acredita la reproducción en el juego con el CD retirado.
