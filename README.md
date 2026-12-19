@@ -26,7 +26,7 @@ Windows 95/98 let programs talk to the graphics card directly with the processor
 | `dinput.dll` | A small library placed next to `tourcars.exe`. The game loads it (it asks for `dinput.dll`) and it emulates those forbidden instructions, so the game no longer crashes. It passes everything else to the real Windows DirectInput. On a recognised `tourcars.exe` build (checked by SHA-256) it can also apply small, byte-checked in-memory patches, each one switched by an option in `toca_fix.ini`. |
 | `Install-TocaFix.bat` / `.ps1` | A guided installer. It finds the game, copies the files that are missing from your CD/ISO, runs the 1.1a patch that you provide, installs `dinput.dll`, optionally recovers the original music from your CD or image, writes `toca_fix.ini` and creates a shortcut with the game's icon. |
 | `Extract-CD.ps1` + `cd_extract.exe` | Used by the installer to copy the music from your original CD, an NRG or BIN/CUE image, or a folder of your own WAVs. It checks that they are the TOCA tracks before writing anything. No music is included. |
-| `toca_fix.ini` | [Options and supported values](#options-toca_fixini). All options default to off. |
+| `toca_fix.ini` | [Options and supported values](#options-toca_fixini). It holds the recommended values, which the installer proposes at each question. A missing option stays off in the DLL. |
 | `selftest\portio_test.exe` | A self-test that checks on your PC that the emulation works. It does not need the game. |
 
 ## What you need
@@ -35,7 +35,7 @@ Windows 95/98 let programs talk to the graphics card directly with the processor
 - **The game already installed**, so that `tourcars.exe` exists in its folder. (The original `setup.exe` does not run on Windows 10/11; the installer of this tool needs the game folder to exist and cancels if it does not find `tourcars.exe`.)
 - **Your original CD or a mounted ISO** (any drive or folder that contains `DATA\` and `speech\pc\`).
 - **The 1.1a patch** (`patchefg.exe` / `patchsi.exe`), supplied by you.
-- Optional: **dgVoodoo2**, for better graphics and resolution (manual, not included, not touched by the installer).
+- **dgVoodoo2**, needed for the graphics enhancements (16:9) and the startup videos, and for better graphics and resolution (manual, not included, not touched by the installer).
 
 ## Step by step (no technical knowledge needed)
 
@@ -46,11 +46,12 @@ Windows 95/98 let programs talk to the graphics card directly with the processor
    - If Windows says *"Windows protected your PC"*, click **More info** and then **Run anyway**. The installer is plain text: you can open `Install-TocaFix.ps1` with Notepad and read exactly what it does.
    - If the game is in a protected folder such as `C:\Program Files (x86)`, right-click `Install-TocaFix.bat` and choose **Run as administrator**; otherwise the installer stops with a message.
 5. **Answer the questions.** The installer shows what it will do and asks before each step. *Its messages are in Spanish.* Questions end in `[S/n]` or `[s/N]`: the capital letter is the default, so just press Enter to accept it; type `y` or `s` for yes and `n` for no.
-   1. *Where is the game?* It tries to find `tourcars.exe` by itself. Tip: right-click the game's shortcut and choose **Open file location**.
-   2. *Where is the CD?* Pick the CD drive or the mounted ISO (for example `G:\`).
+   1. *Where is the game?* It tries to find `tourcars.exe` by itself and asks you to confirm it. Otherwise a File Explorer window opens to pick it. No step asks you to type a path.
+   2. *Where is the CD?* Confirm the detected drive, or pick the CD drive or mounted ISO in the window.
    3. *Which voice languages to install?* It offers the ones that exist on your disc.
-   4. *Apply patch 1.1a?* If you say yes, give the path to the patch you downloaded; its window opens and you follow it.
-   5. *Recover the original music?* The default is **Yes**. Choose 1 (original CD), 2 (NRG image or the `.cue` of a BIN/CUE) or 3 (folder of WAVs). See [Music](#music-music-optional). Then: *Play without the CD?* The default answer is **No**. See [Play without the disc](#play-without-the-disc-disclessmode-optional).
+   4. *Apply patch 1.1a?* If you say yes, pick the patch you downloaded in the window; its installer opens and you follow it.
+   5. *Play without the CD?* See [Play without the disc](#play-without-the-disc-disclessmode-optional). *Recover the original music?* Choose 1 (original CD), 2 (NRG image or the `.cue` of a BIN/CUE, in a window) or 3 (folder of WAVs, in a window). See [Music](#music-music-optional). Then it asks about every enhancement: 16:9, 60 FPS, rain, draw distance and opponent detail. See [Options](#options-toca_fixini).
+   - At each question, Enter accepts the proposal: the value already in your `toca_fix.ini` or, on a new install, the recommended one (everything on and ×3 distance).
    6. *Create a shortcut on the Desktop too?* Optional.
    - Whenever the installer is about to **replace** a file, it asks whether to keep a `.bak` copy (default: yes).
 6. **Done.** Start the game with the shortcut **TOCA Touring Cars** that the installer created (not with `tourcars.exe` directly: the game needs its launch arguments, otherwise it shows *"You cannot run the TourCars.exe program directly !"*).
@@ -63,11 +64,11 @@ Want to see what would happen first? Run it from a terminal with `-DryRun`: it s
 
 `-Yes -GameExe <path> -Source <path> -Languages <list|all> -PatchExe <path> -DllPath <path> -Discless yes|no -Music no|CD|Image|Wav -MusicSource <path> -DesktopShortcut yes|no -CdDrive G: -SkipPatch -DryRun`
 
-With `-Yes` and no `-Music`, the music is not extracted.
+With `-Yes`, the enhancements take the value from `toca_fix.ini` or the recommended one, and without `-Music` the music is not extracted.
 
 ## Options (`toca_fix.ini`)
 
-Close the game and edit `toca_fix.ini` next to `tourcars.exe`. Use one line per option under `[toca-fix]`. Missing options default to `0`. A reinstall only changes `DisclessMode` and `Music`; every other option is kept.
+Close the game and edit `toca_fix.ini` next to `tourcars.exe`. Use one line per option under `[toca-fix]`. Missing options default to `0`. The installer asks about every option except `Log`, and keeps everything it does not ask about. **The graphics enhancements need dgVoodoo2** (16:9 does not work without it); the installer reminds you at the end.
 
 | Option | Supported values | Effect |
 | --- | --- | --- |
@@ -109,7 +110,7 @@ The game plays its music as CD audio tracks, which Windows 10/11 no longer does 
 
 ### Play without the disc (`DisclessMode`, optional)
 
-An optional setting for PCs that have no CD drive, or for people who do not want to insert the disc every time. It is **off by default**, and you turn it on yourself (the installer asks, with default *No*, or you edit `toca_fix.ini`).
+An optional setting for PCs that have no CD drive, or for people who do not want to insert the disc every time. You decide: the installer asks (on a new install it proposes *Yes*, the recommended value) or you edit `toca_fix.ini`.
 
 - With `DisclessMode=1` the game reads `DATA`, `Video`, `fe` and the voices from **its own folder**, so the installation must be complete: the installer copies them from your own CD/ISO first. It does not install anything the game does not already have from your own copy.
 - **There is no copy protection to remove.** The game only decides "CD present" from two things: its first two command-line paths (game folder and CD) must be different, and the CD path must have the drive type CD-ROM (it does not look for a special disc). With this option the shortcut passes `"." "." 0`, `dinput.dll` answers "CD-ROM" for that pseudo drive `.:\`, and a checked 5-byte in-memory patch (`nocd-argcmp`) stops the game treating the two equal paths as "no CD". The patch is only applied to the exact 1.1a `tourcars.exe` it was written for (recognised by its SHA-256); any other build is left untouched. Real drives are not touched.

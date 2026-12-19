@@ -14,14 +14,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Original music without the CD (`Music=1`, 1.1a exe only). The installer can copy the five audio tracks from your original CD, an NRG or BIN/CUE image or a folder of WAVs to `NeoPatch\Music`. Every track is checked by length and SHA-256 fingerprints before it is written. An ISO is refused because it has no audio. No music is distributed.
 - Tested on Windows 11: extraction from the physical CD and from an NRG image, and music in the menus and in races without the CD.
-- The installer now keeps every existing `toca_fix.ini` option on a reinstall and only changes `DisclessMode` and `Music`.
+- The installer asks about every enhancement (16:9, 60 FPS, rain, draw distance, opponent detail, discless, music). Enter accepts the value already in `toca_fix.ini` or, on a new install, the recommended one; `toca_fix.ini` now ships with the recommended values. Options it does not ask about are kept.
+- Files and folders (game, CD or mounted ISO, 1.1a patch, disc image) are chosen in a File Explorer window instead of typing paths.
+- At the end the installer reminds you that these enhancements need dgVoodoo2.
 - Documented the dgVoodoo2 GDI setting that restored both original startup videos on the Windows 11 test PC, with a reference `dgVoodoo.conf`.
 
 ### Español
 
 - Música original sin el CD (`Music=1`, solo con el exe 1.1a). El instalador puede copiar las cinco pistas de audio de tu CD original, de una imagen NRG o BIN/CUE o de una carpeta de WAV a `NeoPatch\Music`. Cada pista se comprueba por longitud y huellas SHA-256 antes de escribirla. Una ISO se rechaza porque no tiene audio. No se distribuye ninguna música.
 - Probado en Windows 11: extracción desde el CD físico y desde una imagen NRG, y música en los menús y en carrera sin el CD.
-- Al repetir la instalación se conservan todas las opciones de `toca_fix.ini`; solo cambian `DisclessMode` y `Music`.
+- El instalador pregunta por cada mejora (16:9, 60 FPS, lluvia, distancia de dibujado, detalle de rivales, sin CD, música). Enter acepta el valor que ya tenga `toca_fix.ini` o, en una instalación nueva, el recomendado; `toca_fix.ini` trae ahora los valores recomendados. Se conservan las opciones por las que no pregunta.
+- Los ficheros y carpetas (juego, CD o ISO montada, parche 1.1a, imagen de disco) se eligen en una ventana del Explorador, sin escribir rutas.
+- Al terminar, el instalador recuerda que estas mejoras necesitan dgVoodoo2.
 - Documentada la opción GDI de dgVoodoo2 que recuperó ambos vídeos originales de inicio en el equipo de pruebas con Windows 11, con un `dgVoodoo.conf` de referencia.
 
 ## [1.2.0] - 2026-12-19
