@@ -109,6 +109,7 @@ int main(void)
 }
 #else
 #include "cd_extract.h"
+#include "cd_image.h"
 typedef struct { HANDLE h; unsigned char *scratch; } Reader;
 static int raw(void *ctx,unsigned lba,unsigned n,unsigned char *out)
 {
@@ -158,6 +159,14 @@ int main(int argc,char **argv)
 {
     setvbuf(stdout,NULL,_IONBF,0);
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
+    if (argc==3 && (!strcmp(argv[1],"--image") || !strcmp(argv[1],"--wav"))) {
+        char err[300];
+        int r=!strcmp(argv[1],"--image") ? extract_image(argv[2],".",err,sizeof err)
+                                         : import_wav_dir(argv[2],".",err,sizeof err);
+        if (r) printf("ERROR: %s\n",err);
+        else puts("OK: cinco pistas verificadas");
+        return r;
+    }
     int check=argc==3 && !strcmp(argv[2],"--check");
     if ((!check && argc!=2) || strlen(argv[1])!=1 || argv[1][0]<'A' || argv[1][0]>'Z') return 2;
     char device[]="\\\\.\\A:",root[]="A:\\";

@@ -429,3 +429,40 @@ juego, así que no hay registro de las pistas solicitadas. Silverstone usa la
 pista 4 según la tabla estática y M0/M2. No se sabe qué variante de Donington se
 probó (GP usa la 3 y el trazado corto la 4), así que la pista 3 sigue sin
 confirmar en juego, igual que la 5 y la 6.
+
+### M5 · Imágenes y carpetas de WAV (pruebas en el Mac y en Wine)
+
+`cd_extract.exe` admite `--image` (NRG o CUE) y `--wav` (carpeta). Cada origen
+se convierte en la misma tabla (LBA de cada pista y posición de su INDEX 01 en
+un archivo) y pasa por las comprobaciones del CD físico: pista 1 de datos y
+pistas 2–6 de audio con las longitudes de referencia (la 6 admite el sector de
+más del CD), huella de cada pista en INDEX 01 + 746 sectores y escritor WAV
+común. En imágenes se exige además desplazamiento cero y un único orden de bytes.
+No se rellena, recorta ni reordena nada para forzar una coincidencia.
+
+- NRG: NER5 (CUEX/DAOX) y NERO v1 (CUES/DAOI), solo DAO de una sesión. Se
+  rechazan TAO (ETNF/ETN2) y varias sesiones. Sustituye a la huella fija del
+  archivo de M2: la identidad la dan las huellas del audio.
+- CUE: FILE BINARY o WAVE (PCM 44100 Hz, estéreo, 16 bits), TRACK AUDIO,
+  MODE1/2352, MODE2/2352 y MODE1/2048 (en un archivo propio), INDEX 00/01 y
+  PREGAP virtual solo tras una pista de datos. Rutas relativas dentro de la
+  carpeta del CUE, sin unidad, raíz ni `..`. Se rechazan MP3/OGG, MOTOROLA,
+  POSTGAP, otros modos y una pista de audio que continúe en el archivo
+  siguiente (pausa guardada al inicio del archivo de la pista siguiente).
+- ISO: se reconoce (CD001 en 0x8001 o extensión) y se explica que solo tiene
+  datos. No se intenta nada más.
+- WAV: cada `*.wav` de la carpeta debe ser una de las cinco pistas. La pista se
+  decide por la longitud de los datos y la huella, nunca por el nombre. Se
+  ignoran bloques como LIST. Dos archivos para la misma pista o una pista que
+  falta detienen la importación antes de escribir.
+
+Comprobado con la NRG privada: el lector genérico de NRG, un BIN/CUE único con
+la pausa de la pista 2 dentro del archivo, un BIN por pista (INDEX 00 al inicio
+del archivo de la pista 2) y la importación de WAV con nombres arbitrarios y un
+bloque LIST producen los cinco WAV idénticos byte a byte al audio de la NRG.
+Lo mismo con `cd_extract.exe` de MinGW en Wine 11.0 para NRG e importación de
+WAV, y el rechazo de una ISO sintética. Los BIN/CUE se generaron a partir de la
+NRG: no hay todavía un BIN/CUE real de otro programa de grabación. Pendiente:
+validación del lanzador M5 en Windows (los diálogos de PowerShell no se pueden
+ejecutar en el Mac). Las rutas con caracteres fuera de la página de códigos ANSI
+no están soportadas por el extractor.

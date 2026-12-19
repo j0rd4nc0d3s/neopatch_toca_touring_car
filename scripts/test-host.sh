@@ -15,3 +15,5 @@ gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/cd_probe_test.c
 "$OUT"
 gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/cd_extract_test.c
 "$OUT"
+gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/cd_image_test.c src/sha256.c
+"$OUT"
