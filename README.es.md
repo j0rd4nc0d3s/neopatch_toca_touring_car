@@ -109,7 +109,7 @@ Un ajuste opcional para PCs sin lector de CD, o para quien no quiere insertar el
 
 ### Música (`Music`, opcional)
 
-El juego reproduce su música como pistas de audio del CD, algo que Windows 10/11 ya no hace con el código original. El instalador copia esas cinco pistas de **tu propia copia** a `NeoPatch\Music` dentro de la carpeta del juego (unos 270 MB) y activa `Music=1`. Después el juego suena sin el CD.
+El juego reproduce su música como pistas de audio del CD, algo que Windows 10/11 ya no hace con el código original. El instalador copia esas cinco pistas de **tu propia copia** a `NeoPatch\Music` dentro de la carpeta del juego (unos 260 MB) y activa `Music=1`. Después el juego suena sin el CD.
 
 - Orígenes admitidos: el CD original en un lector (o una unidad virtual con pistas de audio), una imagen **NRG** o **BIN/CUE** (elige el `.cue`; no hace falta montarla) o una carpeta con los cinco WAV (44.100 Hz, 16 bits, estéreo; da igual cómo se llamen).
 - Una **ISO** no sirve: solo guarda la pista de datos, sin la música. El instalador lo explica y sigue sin música.

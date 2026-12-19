@@ -16,6 +16,7 @@ fi
 cd "$(dirname "$0")/.."
 
 if [[ ! -f build/dinput.dll || ! -f build/portio_test.exe || ! -f build/cd_extract.exe ]]; then
+  if [[ -n "${CI:-}" ]]; then echo "error: build output missing in CI (download the toca-fix-build artifact)" >&2; exit 1; fi
   echo "build/ is missing: running build.sh"
   ./build.sh
 fi

@@ -40,6 +40,7 @@ jobs:
           path: |
             build/dinput.dll
             build/portio_test.exe
+            build/cd_extract.exe
           if-no-files-found: error
           retention-days: 7
 

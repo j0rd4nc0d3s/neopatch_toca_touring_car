@@ -99,7 +99,7 @@ Profile J was visually checked on Windows. If the starting grid stutters, try `O
 
 ### Music (`Music`, optional)
 
-The game plays its music as CD audio tracks, which Windows 10/11 no longer does for the original code. The installer copies those five tracks from **your own copy** to `NeoPatch\Music` in the game folder (about 270 MB) and sets `Music=1`. After that the game plays music without the CD.
+The game plays its music as CD audio tracks, which Windows 10/11 no longer does for the original code. The installer copies those five tracks from **your own copy** to `NeoPatch\Music` in the game folder (about 260 MB) and sets `Music=1`. After that the game plays music without the CD.
 
 - Supported sources: the original CD in a drive (or a virtual drive with audio tracks), an **NRG** or **BIN/CUE** image (pick the `.cue`; no need to mount it) or a folder with the five WAVs (44,100 Hz, 16-bit, stereo; any file names).
 - An **ISO** does not work: it holds only the data track, without the music. The installer explains this and carries on without music.
