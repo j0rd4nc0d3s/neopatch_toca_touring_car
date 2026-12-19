@@ -381,3 +381,16 @@ pendiente de comparación auditiva. La prueba Wine con silencio agotó inicialme
 el plazo de parada durante el arranque en frío. Esperando que waveOut esté listo
 antes de parar, pasaron los dos ciclos. Falta validar la salida rápida durante la
 inicialización en Windows. El lanzador privado retira los WAV junto a la copia temporal.
+
+### M2 · Windows 11, 19 de diciembre de 2026
+
+El usuario confirma música correcta en el menú y Silverstone. Extracción completa,
+salida 0. Selección 2 → 4 → 2, volumen solicitado 40 en todas las llamadas.
+Los tres play devolvieron 1 y las tres salidas waveOut terminaron con rc=0.
+Se detuvieron antes del final por órdenes del juego. La primera sesión de menú
+duró unos 99 s, insuficiente para observar la repetición. No se verificaron cambios
+de volumen, fin natural ni las demás pistas. Las dos unidades enumeradas no
+demuestran que un disco físico se pueda leer en ninguna de ellas.
+
+La comprobación de la NRG de referencia pertenece al extractor privado de M2.
+El SHA-256 obligatorio de tourcars.exe 1.1a es independiente y se conserva.
