@@ -2,7 +2,7 @@
 # Builds the zip a user downloads from a GitHub release.
 # Usage: scripts/build-release.sh <tag>      e.g. scripts/build-release.sh v1.0.0
 #
-# It packs the committed installer and documentation plus the COMPILED dinput.dll and portio_test.exe
+# It packs the committed installer and documentation plus the COMPILED dinput.dll, cd_extract.exe and portio_test.exe
 # from build/ (run ./build.sh first; if build/ is missing it is built here). The zip has one root
 # folder, and the order and timestamps of the files are fixed so the same commit gives the same zip layout.
 set -euo pipefail
@@ -15,7 +15,8 @@ fi
 
 cd "$(dirname "$0")/.."
 
-if [[ ! -f build/dinput.dll || ! -f build/portio_test.exe ]]; then
+if [[ ! -f build/dinput.dll || ! -f build/portio_test.exe || ! -f build/cd_extract.exe ]]; then
+  if [[ -n "${CI:-}" ]]; then echo "error: build output missing in CI (download the toca-fix-build artifact)" >&2; exit 1; fi
   echo "build/ is missing: running build.sh"
   ./build.sh
 fi
@@ -27,7 +28,9 @@ rm -rf dist/stage "$out"
 mkdir -p "$stage/selftest"
 
 # Installer: the script looks for dinput.dll next to itself.
-cp installer/Install-TocaFix.bat installer/Install-TocaFix.ps1 "$stage/"
+cp installer/Install-TocaFix.bat installer/Install-TocaFix.ps1 installer/Extract-CD.ps1 "$stage/"
+# Music extractor called by the installer (it reads the user's own CD or image; no audio is shipped).
+cp build/cd_extract.exe "$stage/cd_extract.exe"
 cp build/dinput.dll "$stage/dinput.dll"
 cp installer/toca_fix.ini "$stage/toca_fix.ini"
 

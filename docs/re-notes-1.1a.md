@@ -250,3 +250,235 @@ confirmed both existing camera controls. No camera issue was reported.
 No trial J log or controlled wet-skid comparison was available for review.
 Keep J as the visual reference. The README uses its five race settings
 and leaves logging, disc mode and widescreen to the user.
+
+## Fase 4A cerrada · Validación en Windows 11 (2026-12-19)
+
+El usuario activó `SystemHookFlags = gdi` en `[GeneralExt]` de `dgVoodoo.conf` y arrancó
+desde su acceso habitual, con la DLL que ya tenía instalada. Vio ambos vídeos completos
+a pantalla completa con sonido. La configuración de dgVoodoo2 explica que se pueda presentar
+contenido GDI del reproductor AVI. La opción no instala un decodificador.
+
+La prueba temporal con YUY2 y GDI se quedó en negro sin sonido y requirió cierre forzado.
+La causa del bloqueo permanece desconocida. La reproducción validada corresponde al arranque
+habitual, sin conversión adicional. No se verificaron los hashes de la DLL ni de los AVI en
+ese arranque. No se generaliza a equipos que carezcan de un decodificador compatible.
+
+Decisión de cierre: documentar el ajuste y conservar la reproducción del juego. Los experimentos
+con FFmpeg, escalado MCI y redirección de archivos quedan en la rama local de pruebas.
+
+## Fase 4B · Música (investigación preliminar)
+- La música usa la API *Red Book* de Miles: importaciones `_AIL_redbook_*` de `mss32.dll` (IAT 0x6364e4..0x6364fc):
+  `open` 0x6364fc, `play` 0x6364f8, `track_info` 0x6364f4, `stop` 0x6364f0, `close` 0x6364ec, `set_volume` 0x6364e8,
+  `status` 0x6364e4. `mss32.dll` importa `mciSendCommandA`, lo que sugiere MCI `cdaudio`.
+- Envoltorios del juego: abrir 0x47a217 (`AIL_redbook_open(0)`; si devuelve 0, el juego omite la música),
+  reproducir 0x47a268(pista, volumen, ms, 1), parar 0x47a315, cerrar 0x47a363, volumen 0x47a3a1 y el
+  *pulso* 0x47a3c4 (llamado desde 0x44a27c, 0x44a368 en carrera y 0x4634ad en menús): pasado
+  (fin - inicio + 2000 ms) consulta `status`; si vale 3 (parado), solo reinicia una pista válida cuando el pulso permite repetir.
+- Pista de menús: 2 (0x468b90). Selección de pistas 3 a 6
+  (véase el detalle inferior). Tabla de duraciones (palabras, ×100 ms) en 0x4af022: pista 3 = 3169, 4 = 2989,
+  5 = 3355, 6 = 3124, que son unos 2 s menos que las duraciones reales del NRG.
+- `TOCA.nrg` (627.720.830 bytes, NRG v2): contiene 6 pistas. La 1 es de datos (2048 B/sector, ISO) y las
+  **pistas 2 a 6 son CD-DA de 2352 B/sector** con señal real (RMS de 3300 a 3900 sobre 32767; picos de 19000 a 25000).
+  Duraciones: 194,7 s, 318,9 s, 301,0 s, 337,6 s y 314,4 s (24 min 27 s en total, unos 259 MB en PCM).
+  La carpeta `toca_cd` extraída **no contiene pistas CD-DA** (solo la pista de datos), como ocurre con una ISO de la pista de datos.
+- Pendiente de comprobar en juego: qué pista suena en cada pantalla y en cada circuito.
+
+### Selección de pista en el ejecutable 1.1a
+
+- En 0x426ed0, si el campo de 32 bits en EDX+4 vale 1, se usa el índice de 16 bits en
+  EDX+0x5f4 para leer 0x4ae798 (3,4,5,6 repetidos tres veces). En el otro caso se usa
+  el índice de 32 bits en EDX+0x1c para leer 0x4ae7a8 (3,4,5,6,3,4,5,6,3,4).
+  Ambas ramas llegan a 0x426f0e. El cruce de índices figura más abajo. Falta validar las modalidades.
+- 0x449c60 lee directamente el byte de 0x4ae799 (4 en disco) y 0x449c80 llama a 0x47a268
+  con volumen 100. Falta identificar la pantalla o evento y descartar cambios en memoria.
+- Las otras llamadas directas localizadas a 0x47a268 son 0x468b90 y 0x47a435.
+
+### Fase 4B · Verificación cruzada del 19 de diciembre de 2026
+
+**Control del bucle.** En 0x47a268 solo se leen los argumentos de pista y
+volumen. El tercer argumento calculado por el llamante y el cuarto argumento no
+controlan la duración ni el bucle. La duración procede de track_info. En 0x47a41e
+se comprueba el parámetro del pulso, después de borrar el indicador de reproducción.
+0x4634ad pasa 1 y permite repetir. 0x44a27c y 0x44a368 pasan 0 y no reanudan la
+pista desde ese pulso. No se descartan nuevas órdenes desde otros eventos.
+
+**Selección estática.** 0x426ec0 sale si cfg+0x31c vale cero. 0x441c45 cambia
+ese campo y deriva a iniciar o parar. 0x448000 y 0x4488a7 también inician la selección.
+El volumen solicitado procede de cfg+0x30c tanto en la ruta normal como en el menú.
+0x47a3a1 envía el volumen a Miles. El bucle reutiliza el guardado al iniciar
+(0x562544). El juego importa siete funciones Red Book, sin pause ni resume.
+Queda observar el menú de pausa, pérdida de foco, repeticiones y transiciones.
+
+0x456b49 pasa cfg+0x1c a 0x44e52b, que elige directorio mediante 0x44e5a7.
+0x45ee76 lee cfg+0x5f4 y 0x45ffb0 selecciona los nombres de 0 a 8.
+Cruce de ambas tablas con los bytes de selección musical, sin validación auditiva:
+
+| Índice | Directorio | Nombre | Pista |
+|---|---|---|---|
+| 0 | DONINGTO | Donington GP | 3 |
+| 1 | SILVBGP | Silverstone | 4 |
+| 2 | THRUXTON | Thruxton | 5 |
+| 3 | BRANDS | Brands Hatch | 6 |
+| 4 | OULTON | Oulton Park | 3 |
+| 5 | DONSHORT | Donington corto | 4 |
+| 6 | CROFT | Croft | 5 |
+| 7 | KNOCKHIL | Knockhill | 6 |
+| 8 | SNETTERT | Snetterton | 3 |
+| 9 | LAVALAND | Lavaland (solo tabla de directorios) | 4 |
+
+Los últimos bytes de 0x4ae798 no prueban que existan más circuitos. Pendiente
+identificar el contexto de la pista fija de 0x449c60 y las modalidades de cada rama.
+
+**Imagen local.** NER5, DAOX y CUEX coinciden en los siguientes intervalos
+desde INDEX 01 hasta el siguiente o el lead-out, excluyendo el pregap de la pista 2.
+
+| Pista | LBA 01 | Offset en bytes | Sectores | Duración (s) |
+|---|---:|---:|---:|---:|
+| 2 | 180006 | 369005088 | 14604 | 194,720 |
+| 3 | 194610 | 403353696 | 23921 | 318,947 |
+| 4 | 218531 | 459615888 | 22573 | 300,973 |
+| 5 | 241104 | 512707584 | 25321 | 337,613 |
+| 6 | 266425 | 572262576 | 23579 | 314,387 |
+
+Fin exclusivo 627720384, LBA 290004. Total 258715296 bytes PCM. Para un segundo
+desde el segundo 10 de cada pista, la diferencia absoluta media entre muestras
+sucesivas del mismo canal da 172–1248 en little-endian frente a 20266–21916 en
+big-endian. Evidencia a favor de PCM little-endian en esta imagen concreta.
+No se debe extrapolar el orden de bytes ni los offsets a otras imágenes.
+
+**Salida de efectos.** 0x479403..0x479480 selecciona uno o dos canales, 22050
+o 44100 Hz y reintenta a frecuencias inferiores hasta 11025 Hz. La DLL local
+exporta AIL_open_stream y otras funciones de flujo. Reutilizar ese mezclador
+podría reducir la fidelidad de CD-DA o vincular el volumen musical a los efectos.
+
+### M0 y M1 · Preparación de la referencia
+
+La ruta que pide la pista 4 a volumen 100 incluye en 0x4498a1 la dirección
+0x4af240 de DATA/CHAMPFIN.BFP. Sugiere el final del campeonato, pendiente de
+confirmación en juego. Las siete importaciones stdcall tienen sufijos de pila
+@4, @8, @4, @4, @16, @12 y @4 en orden de IAT ascendente. M0 registra las llamadas
+reales. Los valores tras la flecha para close y track/start/end son respectivamente
+un marcador cero y el final del intervalo. Sin una unidad accesible, open puede
+fallar e impedir que se observen las peticiones posteriores.
+
+El extractor de prueba limita la entrada mediante SHA-256 a la NRG verificada.
+Lee los límites de DAOX y los coteja con CUEX. La prueba local cotejó por SHA-256
+el PCM de cada WAV con el intervalo independiente de la tabla anterior y comprobó
+la reutilización de las cinco salidas. No se distribuye el PCM. Quedan pendientes
+otras variantes de imagen, casos sintéticos adicionales y la escucha en Windows.
+
+### M0 en Windows y prueba M2
+
+El 19 de diciembre, Windows enumeró dos unidades CD-ROM. Miles devolvió identificadores
+válidos y el juego consultó las pistas 2, 4 y 2 (menú, Silverstone y menú).
+Los tres intervalos fueron [0,0]. En 0x47a268 el juego abandona la petición si la
+diferencia es cero. No hubo play. Se observaron dos órdenes de volumen 70.
+La traza no demuestra qué disco estaba montado ni por qué falló la consulta.
+
+M2 conserva esa selección y ofrece los tiempos del disco en milisegundos desde LBA 0.
+El reproductor de prueba usa cuatro bloques de 50 ms y ganancia local lineal 0–127,
+pendiente de comparación auditiva. La prueba Wine con silencio agotó inicialmente
+el plazo de parada durante el arranque en frío. Esperando que waveOut esté listo
+antes de parar, pasaron los dos ciclos. Falta validar la salida rápida durante la
+inicialización en Windows. El lanzador privado retira los WAV junto a la copia temporal.
+
+### M2 · Windows 11, 19 de diciembre de 2026
+
+El usuario confirma música correcta en el menú y Silverstone. Extracción completa,
+salida 0. Selección 2 → 4 → 2, volumen solicitado 40 en todas las llamadas.
+Los tres play devolvieron 1 y las tres salidas waveOut terminaron con rc=0.
+Se detuvieron antes del final por órdenes del juego. La primera sesión de menú
+duró unos 99 s, insuficiente para observar la repetición. No se verificaron cambios
+de volumen, fin natural ni las demás pistas. Las dos unidades enumeradas no
+demuestran que un disco físico se pueda leer en ninguna de ellas.
+
+La comprobación de la NRG de referencia pertenece al extractor privado de M2.
+El SHA-256 obligatorio de tourcars.exe 1.1a es independiente y se conserva.
+
+### M4.1 y M4.2 · CD físico
+
+El informe del 19 de diciembre a las 19:20 muestra error 21 en E y tres lecturas
+idénticas de la TOC de G. LBA de audio 209368, 223972, 247893, 270466, 295787
+y lead-out 319367. Las pistas 2–5 tienen la duración de la NRG y la 6 suma un
+sector (23580 sectores). M4.1 rechazó la TOC antes de solicitar audio. M4.2
+admite esta tabla, mantiene la verificación de muestras y conserva los 2352
+bytes adicionales. En Wine se simuló la TOC con PCM de la NRG y un sector
+marcador. No hay evidencia todavía sobre el contenido de ese sector físico.
+
+### M4.2 · Extracción física validada en Windows (19 de diciembre de 2026)
+
+G: superó la identificación y las cinco lecturas de muestra repetidas con bloques
+de 16 sectores, sin intercambio de bytes ni desplazamiento en las muestras.
+Se extrajeron los cinco WAV y se publicó Music. Comparación independiente de
+los SHA-256 del informe de las 19:27 con WAV canónicos reconstruidos en memoria
+a partir de la NRG local:
+
+- Pistas 2–5 idénticas en su totalidad.
+- La pista 6 coincide al añadir al PCM de la NRG un sector final de 2352 bytes
+  a cero y ajustar las longitudes RIFF y data. Son 588 muestras estéreo de
+  silencio (1/75 s). Se conserva el sector del CD sin modificarlo.
+
+La coincidencia describe este disco y lector. El informe de extracción no
+acredita la reproducción en el juego con el CD retirado.
+
+### M4.2 · Reproducción sin CD validada en Windows (19 de diciembre de 2026)
+
+Tras extraer desde G:, el tester retiró el CD y lanzó `2-JUGAR.bat`. Informó de
+música en los menús, en Silverstone y en Donington. No se generó el ZIP de
+juego, así que no hay registro de las pistas solicitadas. Silverstone usa la
+pista 4 según la tabla estática y M0/M2. No se sabe qué variante de Donington se
+probó (GP usa la 3 y el trazado corto la 4), así que la pista 3 sigue sin
+confirmar en juego, igual que la 5 y la 6.
+
+### M5 · Imágenes y carpetas de WAV (pruebas en el Mac y en Wine)
+
+`cd_extract.exe` admite `--image` (NRG o CUE) y `--wav` (carpeta). Cada origen
+se convierte en la misma tabla (LBA de cada pista y posición de su INDEX 01 en
+un archivo) y pasa por las comprobaciones del CD físico: pista 1 de datos y
+pistas 2–6 de audio con las longitudes de referencia (la 6 admite el sector de
+más del CD), huella de cada pista en INDEX 01 + 746 sectores y escritor WAV
+común. En imágenes se exige además desplazamiento cero y un único orden de bytes.
+No se rellena, recorta ni reordena nada para forzar una coincidencia.
+
+- NRG: NER5 (CUEX/DAOX) y NERO v1 (CUES/DAOI), solo DAO de una sesión. Se
+  rechazan TAO (ETNF/ETN2) y varias sesiones. Sustituye a la huella fija del
+  archivo de M2: la identidad la dan las huellas del audio.
+- CUE: FILE BINARY o WAVE (PCM 44100 Hz, estéreo, 16 bits), TRACK AUDIO,
+  MODE1/2352, MODE2/2352 y MODE1/2048 (en un archivo propio), INDEX 00/01 y
+  PREGAP virtual solo tras una pista de datos. Rutas relativas dentro de la
+  carpeta del CUE, sin unidad, raíz ni `..`. Se rechazan MP3/OGG, MOTOROLA,
+  POSTGAP, otros modos y una pista de audio que continúe en el archivo
+  siguiente (pausa guardada al inicio del archivo de la pista siguiente).
+- ISO: se reconoce (CD001 en 0x8001 o extensión) y se explica que solo tiene
+  datos. No se intenta nada más.
+- WAV: cada `*.wav` de la carpeta debe ser una de las cinco pistas. La pista se
+  decide por la longitud de los datos y la huella, nunca por el nombre. Se
+  ignoran bloques como LIST. Dos archivos para la misma pista o una pista que
+  falta detienen la importación antes de escribir.
+
+Comprobado con la NRG privada: el lector genérico de NRG, un BIN/CUE único con
+la pausa de la pista 2 dentro del archivo, un BIN por pista (INDEX 00 al inicio
+del archivo de la pista 2) y la importación de WAV con nombres arbitrarios y un
+bloque LIST producen los cinco WAV idénticos byte a byte al audio de la NRG.
+Lo mismo con `cd_extract.exe` de MinGW en Wine 11.0 para NRG e importación de
+WAV, y el rechazo de una ISO sintética. Los BIN/CUE se generaron a partir de la
+NRG: no hay todavía un BIN/CUE real de otro programa de grabación. Pendiente:
+validación del lanzador M5 en Windows (los diálogos de PowerShell no se pueden
+ejecutar en el Mac). Las rutas con caracteres fuera de la página de códigos ANSI
+no están soportadas por el extractor.
+
+### M5 · Validación en Windows (19 de diciembre de 2026)
+
+Opción 2 del lanzador con la NRG sin montar: estructura 1..6, fin 290004, las
+cinco huellas con desplazamiento 0 y sin intercambio de bytes. Los SHA-256 de
+los cinco WAV del informe de las 20:36 coinciden con los WAV canónicos
+reconstruidos en el Mac a partir de la NRG. El ZIP de juego de las 20:36 registra
+la secuencia 2 → 6 → 2 → 3 → 2, siempre con `play -> 1`, `waveOut end rc=0`
+y cierre ordenado (salida 0). Quedan confirmadas en juego las pistas 2, 3, 4
+(M2) y 6. La pista 5 (Thruxton, Croft) sigue confirmada solo por análisis
+estático. La importación de una carpeta de WAV no se ha probado en Windows.
+
+## 1.3.0: from-scratch Windows validation (2026-12-19)
+
+- Fresh game install on Windows 11, then the 1.3.0 release zip installer (`PRUEBA-1.3.0.zip`), accepting every proposal: recommended `toca_fix.ini` (DisclessMode, Music, Widescreen, Race60FPS, RainTiming, DrawDistance=3, OpponentDetail, OpponentGrid), music extracted by the installer, files picked in Explorer windows.
+- Reported by the user with dgVoodoo2 (`SystemHookFlags = gdi`): installation OK, graphics enhancements OK, music OK, startup videos OK. No logs were requested for this closing check.
