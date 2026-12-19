@@ -8,6 +8,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### English
+
+- Removed the music prototype scripts used during development (M0–M5); the installer and `cd_extract.exe` replace them.
+- README: the game is enjoyable at both 30 and 60 FPS in play-testing (wet handling is still not compared under controlled conditions), and music was checked on several circuits.
+
+### Español
+
+- Eliminados los scripts prototipo de música usados durante el desarrollo (M0–M5); los sustituyen el instalador y `cd_extract.exe`.
+- README: en las pruebas de juego es disfrutable a 30 y a 60 FPS (la conducción en mojado sigue sin compararse en condiciones controladas) y la música se comprobó en varios circuitos.
+
 ## [1.3.0] - 2026-12-19
 
 ### English
