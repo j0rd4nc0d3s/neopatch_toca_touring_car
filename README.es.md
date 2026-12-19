@@ -12,7 +12,7 @@ Esta herramienta trabaja sobre **tu propia copia del juego**. Pregunta antes de 
 
 - **No se incluye ni se distribuye ningún fichero del juego.** Necesitas tu propia copia del juego (el CD original o una ISO de él). Los ficheros se copian de *tu* disco a *tu* carpeta del juego en *tu* PC.
 - **El parche 1.1a del juego no está incluido.** Lo aportas tú (`patchefg.exe` o `patchsi.exe`, según tu disco).
-- **dgVoodoo no está incluido.** Es un extra opcional y manual, con su propia licencia: <https://github.com/dege-diosg/dgVoodoo2>.
+- **dgVoodoo no está incluido.** Es un paso manual, con su propia licencia, y lo necesitan las mejoras gráficas (16:9) y los vídeos de inicio: <https://github.com/dege-diosg/dgVoodoo2>.
 - Es un proyecto aficionado no oficial, sin relación con la desarrolladora ni la editora del juego. "TOCA Touring Car Championship" y "Codemasters" pertenecen a sus propietarios. La licencia MIT de este repositorio cubre solo los ficheros que contiene; no da ningún derecho sobre el juego.
 
 ## ¿Cuál es el problema?
@@ -51,7 +51,7 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
    3. *¿Qué idiomas de voces instalar?* Ofrece los que existen en tu disco.
    4. *¿Aplicar el parche 1.1a?* Si dices que sí, elige en la ventana el parche que has descargado; se abre su instalador y lo sigues.
    5. *¿Jugar sin el CD?* Mira [Jugar sin el disco](#jugar-sin-el-disco-disclessmode-opcional). *¿Recuperar la música original?* Elige 1 (CD original), 2 (imagen NRG o el `.cue` de un BIN/CUE, en una ventana) o 3 (carpeta de WAV, en una ventana). Mira [Música](#música-music-opcional). Después pregunta por cada mejora: 16:9, 60 FPS, lluvia, distancia de dibujado y detalle de los rivales. Mira [Opciones](#opciones-toca_fixini).
-   - En cada pregunta, Enter acepta la propuesta: el valor que ya tenga tu `toca_fix.ini` o, en una instalación nueva, el recomendado (todo activado y distancia ×3).
+   - En cada pregunta, Enter acepta la propuesta: el valor que ya tenga tu `toca_fix.ini` (si falta una opción, cuenta como desactivada) o, en una instalación nueva, el recomendado (todo activado y distancia ×3). *Jugar sin el CD* solo se propone si la carpeta del juego está completa.
    6. *¿Crear también un acceso directo en el escritorio?* Opcional.
    - Siempre que el instalador vaya a **reemplazar** un fichero, pregunta si quieres conservar una copia `.bak` (por defecto: sí).
 6. **Listo.** Arranca el juego con el acceso directo **TOCA Touring Cars** que ha creado el instalador (no con `tourcars.exe` directamente: el juego necesita sus argumentos de arranque; si no, muestra *"You cannot run the TourCars.exe program directly !"*).
@@ -64,7 +64,7 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
 
 `-Yes -GameExe <ruta> -Source <ruta> -Languages <lista|all> -PatchExe <ruta> -DllPath <ruta> -Discless yes|no -Music no|CD|Image|Wav -MusicSource <ruta> -DesktopShortcut yes|no -CdDrive G: -SkipPatch -DryRun`
 
-Con `-Yes` las mejoras toman el valor de `toca_fix.ini` o el recomendado, y sin `-Music` no se extrae la música.
+Con `-Yes` las mejoras y *Jugar sin el CD* toman el valor de `toca_fix.ini` o, en una instalación nueva, el recomendado, y sin `-Music` no se extrae la música.
 
 ## Opciones (`toca_fix.ini`)
 
@@ -148,7 +148,7 @@ SystemHookFlags = gdi
 
 La [configuración de referencia del PC de pruebas](docs/examples/dgVoodoo.conf.example) conserva todos los ajustes usados en 4K, incluido el filtrado anisotrópico 16×. Para probarla, guarda una copia de tu configuración y copia el ejemplo junto a `tourcars.exe` con el nombre `dgVoodoo.conf`. Ajusta `Resolution` en `[DirectX]` a tu pantalla.
 
-## Jugar con mejores gráficos (dgVoodoo, opcional)
+## Jugar con mejores gráficos (dgVoodoo)
 
 Es un paso manual que el instalador no hace. Descarga dgVoodoo2 de su propia página y copia `DDraw.dll`, `D3DImm.dll` y `dgVoodoo.conf` junto a `tourcars.exe`. Hazlo **después** de ejecutar el instalador. Se han probado resoluciones como 1600x1200.
 

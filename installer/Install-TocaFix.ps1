@@ -69,7 +69,8 @@ function Ask-Text([string]$Question, [string]$Default = '') {
     return $a
 }
 
-# Ventanas del Explorador para elegir ficheros y carpetas. Si se cancela, se queda el valor por defecto.
+# Ventanas del Explorador para elegir ficheros y carpetas. El valor por defecto solo indica donde se abre la
+# ventana; si se cancela se devuelve '' (con -Yes no se abre nada y se devuelve el valor por defecto).
 function New-DialogOwner {
     Add-Type -AssemblyName System.Windows.Forms
     $o = New-Object System.Windows.Forms.Form
@@ -92,7 +93,7 @@ function Pick-File([string]$Title, [string]$Filter, [string]$Default = '') {
         $owner.Dispose()
         if ($ok) { return $d.FileName }
         Say '  (cancelado)'
-        return $Default
+        return ''
     } catch { return Ask-Text $Title $Default }
 }
 function Pick-Folder([string]$Title, [string]$Default = '') {
@@ -108,7 +109,7 @@ function Pick-Folder([string]$Title, [string]$Default = '') {
         $owner.Dispose()
         if ($ok) { return $d.SelectedPath }
         Say '  (cancelado)'
-        return $Default
+        return ''
     } catch { return Ask-Text $Title $Default }
 }
 function Ask-Choice([string]$Question, [string[]]$Valid, [string]$Default) {
@@ -311,7 +312,8 @@ foreach ($d in 'DATA','fe','Video') { if (-not (Test-Path -LiteralPath (Join-Pat
 foreach ($l in $langs) { if (-not (Test-Path -LiteralPath (Join-Path $GameDir "speech\pc\$l\FILELEN.DAT"))) { $complete = $false } }
 if (-not $complete -and -not $DryRun) { Warn 'Falta contenido en la carpeta del juego (DATA/fe/Video/voces): el modo sin disco no funcionaria.' }
 
-# Valores actuales de toca_fix.ini (si existe); si falta uno se propone el recomendado.
+# Valores actuales de toca_fix.ini. Si el fichero existe, una opcion que falte vale 0 (como en la DLL);
+# en una instalacion nueva se proponen los valores recomendados.
 $ini = Join-Path $GameDir 'toca_fix.ini'
 $current = @{}
 if (Test-Path -LiteralPath $ini) {
@@ -322,11 +324,16 @@ if (Test-Path -LiteralPath $ini) {
     }
 }
 $recommended = @{ DisclessMode = '1'; Widescreen = '1'; Race60FPS = '1'; RainTiming = '1'; DrawDistance = '3'; OpponentDetail = '1'; OpponentGrid = '1' }
-function Get-Default([string]$Key) { if ($current.ContainsKey($Key)) { return $current[$Key] } return $recommended[$Key] }
+$iniExists = Test-Path -LiteralPath $ini
+function Get-Default([string]$Key) {
+    if ($current.ContainsKey($Key)) { return $current[$Key] }
+    if ($iniExists) { return '0' }
+    return $recommended[$Key]
+}
 
 $useDiscless = switch ($Discless) {
     'yes' { $true } 'no' { $false }
-    default { Ask-YesNo 'Jugar SIN el CD (solo si tienes el juego original; el juego usara los ficheros de esta carpeta)?' ((Get-Default 'DisclessMode') -eq '1') }
+    default { Ask-YesNo 'Jugar SIN el CD (solo si tienes el juego original; el juego usara los ficheros de esta carpeta)?' (((Get-Default 'DisclessMode') -eq '1') -and $complete) }
 }
 # Musica: cinco WAV en NeoPatch\Music, comprobados por cd_extract.exe (longitudes y huellas del CD original).
 $musicDir = Join-Path $GameDir 'NeoPatch\Music'

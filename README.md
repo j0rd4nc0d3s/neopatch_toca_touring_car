@@ -12,7 +12,7 @@ This tool works on **your own copy of the game**. It asks before each step and k
 
 - **No game files are included or distributed here.** You need your own copy of the game (the original CD or an ISO of it). The files are copied from *your* disc to *your* game folder on *your* PC.
 - **The 1.1a game patch is not included.** You provide it yourself (`patchefg.exe` or `patchsi.exe`, depending on your disc).
-- **dgVoodoo is not included.** It is an optional, manual extra with its own license: <https://github.com/dege-diosg/dgVoodoo2>.
+- **dgVoodoo is not included.** It is a manual step with its own license, and the graphics enhancements (16:9) and the startup videos need it: <https://github.com/dege-diosg/dgVoodoo2>.
 - This is an unofficial hobby project, not affiliated with the developer or the publisher of the game. "TOCA Touring Car Championship" and "Codemasters" belong to their owners. The MIT license of this repository covers only the files in it; it gives no rights over the game.
 
 ## What is the problem?
@@ -51,7 +51,7 @@ Windows 95/98 let programs talk to the graphics card directly with the processor
    3. *Which voice languages to install?* It offers the ones that exist on your disc.
    4. *Apply patch 1.1a?* If you say yes, pick the patch you downloaded in the window; its installer opens and you follow it.
    5. *Play without the CD?* See [Play without the disc](#play-without-the-disc-disclessmode-optional). *Recover the original music?* Choose 1 (original CD), 2 (NRG image or the `.cue` of a BIN/CUE, in a window) or 3 (folder of WAVs, in a window). See [Music](#music-music-optional). Then it asks about every enhancement: 16:9, 60 FPS, rain, draw distance and opponent detail. See [Options](#options-toca_fixini).
-   - At each question, Enter accepts the proposal: the value already in your `toca_fix.ini` or, on a new install, the recommended one (everything on and ×3 distance).
+   - At each question, Enter accepts the proposal: the value already in your `toca_fix.ini` (a missing option counts as off) or, on a new install, the recommended one (everything on and ×3 distance). *Play without the CD* is only proposed when the game folder is complete.
    6. *Create a shortcut on the Desktop too?* Optional.
    - Whenever the installer is about to **replace** a file, it asks whether to keep a `.bak` copy (default: yes).
 6. **Done.** Start the game with the shortcut **TOCA Touring Cars** that the installer created (not with `tourcars.exe` directly: the game needs its launch arguments, otherwise it shows *"You cannot run the TourCars.exe program directly !"*).
@@ -64,7 +64,7 @@ Want to see what would happen first? Run it from a terminal with `-DryRun`: it s
 
 `-Yes -GameExe <path> -Source <path> -Languages <list|all> -PatchExe <path> -DllPath <path> -Discless yes|no -Music no|CD|Image|Wav -MusicSource <path> -DesktopShortcut yes|no -CdDrive G: -SkipPatch -DryRun`
 
-With `-Yes`, the enhancements take the value from `toca_fix.ini` or the recommended one, and without `-Music` the music is not extracted.
+With `-Yes`, the enhancements and *Play without the CD* take the value from `toca_fix.ini` or, on a new install, the recommended one, and without `-Music` the music is not extracted.
 
 ## Options (`toca_fix.ini`)
 
@@ -148,7 +148,7 @@ SystemHookFlags = gdi
 
 The [test PC configuration](docs/examples/dgVoodoo.conf.example) includes all settings used at 4K, including 16× anisotropic filtering. To try it, back up your configuration and copy the example next to `tourcars.exe` as `dgVoodoo.conf`. Adjust `Resolution` under `[DirectX]` to match your display.
 
-## Play with better graphics (dgVoodoo, optional)
+## Play with better graphics (dgVoodoo)
 
 This is a manual step that the installer does not do. Download dgVoodoo2 from its own page and copy `DDraw.dll`, `D3DImm.dll` and `dgVoodoo.conf` next to `tourcars.exe`. Do it **after** running the installer. Resolutions such as 1600x1200 have been tried.
 
