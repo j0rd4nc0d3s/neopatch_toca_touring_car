@@ -420,3 +420,12 @@ a partir de la NRG local:
 
 La coincidencia describe este disco y lector. El informe de extracción no
 acredita la reproducción en el juego con el CD retirado.
+
+### M4.2 · Reproducción sin CD validada en Windows (19 de diciembre de 2026)
+
+Tras extraer desde G:, el tester retiró el CD y lanzó `2-JUGAR.bat`. Informó de
+música en los menús, en Silverstone y en Donington. No se generó el ZIP de
+juego, así que no hay registro de las pistas solicitadas. Silverstone usa la
+pista 4 según la tabla estática y M0/M2. No se sabe qué variante de Donington se
+probó (GP usa la 3 y el trazado corto la 4), así que la pista 3 sigue sin
+confirmar en juego, igual que la 5 y la 6.
