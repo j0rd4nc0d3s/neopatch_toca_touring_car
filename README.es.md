@@ -96,7 +96,7 @@ OpponentGrid=1
 RainTiming=1
 ```
 
-En Windows se ha comprobado visualmente el perfil J. Si hay tirones en la salida, prueba primero `OpponentGrid=0`. Para volver al ritmo original, usa `Race60FPS=0` y `RainTiming=0`. No se ha medido si el coche responde exactamente igual al derrapar en mojado a 30 y 60 FPS.
+En Windows se ha comprobado visualmente el perfil J. Si hay tirones en la salida, prueba primero `OpponentGrid=0`. Para volver al ritmo original, usa `Race60FPS=0` y `RainTiming=0`. En las pruebas de juego es disfrutable tanto a 30 como a 60 FPS; no se ha medido en condiciones controladas si el coche responde exactamente igual al derrapar en mojado, así que no se afirma que sea idéntico.
 
 ### Jugar sin el disco (`DisclessMode`, opcional)
 
@@ -116,7 +116,7 @@ El juego reproduce su música como pistas de audio del CD, algo que Windows 10/1
 - Una **ISO** no sirve: solo guarda la pista de datos, sin la música. El instalador lo explica y sigue sin música.
 - Antes de escribir se comprueban la longitud y unas huellas SHA-256 de cada pista. Si algo no coincide, no se instala nada y el juego funciona igual, sin música. En `NeoPatch` queda un `informe-musica-*.zip` sin audio ni rutas.
 - Para repetir, borra `NeoPatch\Music` y vuelve a ejecutar el instalador. Si ya están las cinco pistas, no se vuelven a extraer.
-- **Probado en Windows 11 con el exe 1.1a:** extracción desde el CD físico y desde una imagen NRG; música en los menús, Donington y Silverstone sin el CD. Se comprobó una instalación desde cero con el instalador 1.3.0, los valores recomendados y dgVoodoo2: mejoras gráficas, música y vídeos de inicio.
+- **Probado en Windows 11 con el exe 1.1a:** extracción desde el CD físico y desde una imagen NRG; música en los menús y en varios circuitos sin el CD. Se comprobó una instalación desde cero con el instalador 1.3.0, los valores recomendados y dgVoodoo2: mejoras gráficas, música y vídeos de inicio.
 
 ### Pantalla panorámica 16:9 (`Widescreen`, opcional)
 

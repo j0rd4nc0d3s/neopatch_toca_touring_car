@@ -17,7 +17,7 @@ static inline int16_t gain(int16_t sample,unsigned volume)
 {
     return (int16_t)((int)sample*(int)(volume>127?127:volume)/127);
 }
-/* Canonical 44-byte little-endian PCM WAV produced by Extract-Music.ps1. */
+/* Canonical 44-byte little-endian PCM WAV written by cd_extract.exe (tools/cd_extract.h). */
 static const unsigned char pcm_format[32]={
     'W','A','V','E','f','m','t',' ',16,0,0,0,1,0,2,0,68,172,0,0,
     16,177,2,0,4,0,16,0,'d','a','t','a'};

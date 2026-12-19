@@ -482,3 +482,9 @@ estático. La importación de una carpeta de WAV no se ha probado en Windows.
 
 - Fresh game install on Windows 11, then the 1.3.0 release zip installer (`PRUEBA-1.3.0.zip`), accepting every proposal: recommended `toca_fix.ini` (DisclessMode, Music, Widescreen, Race60FPS, RainTiming, DrawDistance=3, OpponentDetail, OpponentGrid), music extracted by the installer, files picked in Explorer windows.
 - Reported by the user with dgVoodoo2 (`SystemHookFlags = gdi`): installation OK, graphics enhancements OK, music OK, startup videos OK. No logs were requested for this closing check.
+
+## After 1.3.0: user play-testing (2026-12-19)
+
+- Music: the user reports that it works on several circuits with the 1.3.0 install. The circuits were not listed, so track 5 (Thruxton, Croft) is still not individually confirmed by a log.
+- 30 vs 60 FPS: the user finds the game enjoyable at both rates. This is a subjective report, not a controlled comparison of wet handling, so physics equivalence is still not claimed.
+- The development prototypes (Extract-Music.ps1, Music-M0.ps1, Probe-CD.ps1, build-music-m0..m5.sh, tests/music-extract.ps1) were removed; the M0–M5 sections above describe them for history.
