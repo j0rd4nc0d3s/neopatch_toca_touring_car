@@ -331,7 +331,9 @@ static int wav_pcm(const unsigned char *h,size_t n,uint64_t size,uint64_t *off,u
             *len=cl;
             return fmt && cl && *off+cl<=size;
         }
-        pos+=8+(size_t)cl+(cl&1);
+        uint64_t next=(uint64_t)pos+8+cl+(cl&1);
+        if (next>n) break; /* sizes come from the file: never wrap or move backwards */
+        pos=(size_t)next;
     }
     return 0;
 }
@@ -421,7 +423,11 @@ static int image_layout(const char *path,Layout *L,ImgReader *r,char *err,size_t
 {
     FILE *f=fopen(path,"rb");
     *code=8;
-    if (!f) IMG_FAIL("no se puede abrir %s",path);
+    if (!f) {
+        const char *base=path, *q;
+        for (q=path;*q;q++) if (*q=='/' || *q=='\\') base=q+1;
+        IMG_FAIL("no se puede abrir %.200s",base); /* no folders in the shared report */
+    }
     uint64_t size=img_size(f);
     unsigned char tail[12], iso[5]={0};
     uint64_t at;

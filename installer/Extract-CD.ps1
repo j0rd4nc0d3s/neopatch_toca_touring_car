@@ -22,8 +22,9 @@ try {
         Write-Host '  2. Imagen de disco (NRG, CUE/BIN)'
         Write-Host '  3. Carpeta con las pistas en WAV'
         $choice = (Read-Host 'Elige 1, 2 o 3').Trim()
-        $Mode = @{'1'='CD';'2'='Image';'3'='Wav'}[$choice]
-        if (!$Mode) { throw 'Opcion no valida' }
+        $picked = @{'1'='CD';'2'='Image';'3'='Wav'}[$choice]
+        if (!$picked) { throw 'Opcion no valida' }
+        $Mode = $picked
     }
     Note "M5 - Origen: $Mode"
     if ($Mode -ne 'CD') {
@@ -42,7 +43,7 @@ try {
                 $Source = $pick.SelectedPath
             }
         }
-        $Source = (Resolve-Path -LiteralPath $Source -ErrorAction Stop).Path
+        $Source = (Resolve-Path -LiteralPath $Source -ErrorAction Stop).ProviderPath
         Note ('Tipo: ' + $(if ($Mode -eq 'Wav') { 'carpeta' } else { [IO.Path]::GetExtension($Source).ToUpperInvariant() }))
         $tmp = Join-Path $root ('extraccion-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $tmp | Out-Null

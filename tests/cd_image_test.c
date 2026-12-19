@@ -152,6 +152,11 @@ static void test_wav(void)
     h[36]=2;
     memcpy(h+26,"fmX ",4);
     assert(!wav_pcm(h,58,58+2352*3,&off,&len));                       /* data before fmt */
+    /* A chunk size that wraps a 32-bit offset must end the walk, not loop or move backwards. */
+    memcpy(h+12,"LIST",4); put32(h+16,0xFFFFFFF8u);
+    assert(!wav_pcm(h,58,58+2352*3,&off,&len));
+    put32(h+16,0xFFFFFFFFu);
+    assert(!wav_pcm(h,58,58+2352*3,&off,&len));
     assert(wav_track_of(track_bytes(4))==4 && wav_track_of(physical_bytes(6))==6 && !wav_track_of(1234));
 }
 
@@ -249,7 +254,7 @@ static void private_checks(const char *image,const char *dir)
     for (int t=1;t<=6;t++) { snprintf(p,sizeof p,"%s/t%02d.bin",dir,t); remove(p); }
     remove(q);
     /* 4. WAV import: extra chunk before data, names that do not say the track number. */
-    char wavdir[1024];
+    char wavdir[900];
     snprintf(wavdir,sizeof wavdir,"%s/in",dir);
     assert(!mkdir_one(wavdir));
     for (int t=2;t<=6;t++) {
