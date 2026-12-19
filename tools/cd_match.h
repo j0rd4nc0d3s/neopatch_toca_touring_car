@@ -22,7 +22,7 @@ static void digest(const unsigned char *p,size_t n,char *hex)
     tf_sha256(p,n,hash);
     tf_hex(hash,hex);
 }
-static int match(unsigned char *p,int t)
+static int identify(unsigned char *p,int t,int *swapped)
 {
     char hex[65];
     digest(p+4*2352,8*2352,hex);
@@ -37,11 +37,17 @@ static int match(unsigned char *p,int t)
             digest(p+i,8*2352,hex);
             if (!strcmp(hex,checks[t-2][1])) {
                 printf("match track=%d swap=%d relative_frame=%d\n",t,swap,(i-4*2352)/4);
+                *swapped=swap;
                 return 1;
             }
         }
     }
     printf("track=%d no reference match within +/-2352 stereo frames\n",t);
     return 0;
+}
+static inline int match(unsigned char *p,int t)
+{
+    int swapped;
+    return identify(p,t,&swapped);
 }
 #endif

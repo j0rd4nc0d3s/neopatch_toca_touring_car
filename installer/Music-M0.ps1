@@ -1,5 +1,5 @@
 # M0 or M2. Use a disposable working directory and collect logs automatically.
-param([string]$GameDir, [switch]$Headless, [switch]$LocalMusic, [string]$Image)
+param([string]$GameDir, [switch]$Headless, [switch]$LocalMusic, [string]$Image, [switch]$FromCD)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (!$GameDir) {
@@ -10,7 +10,7 @@ if (!$GameDir) {
     if ($pick.ShowDialog() -ne 'OK') { return }
     $GameDir = Split-Path -LiteralPath $pick.FileName
 }
-$phase = if ($LocalMusic) { 'M2' } else { 'M0' }
+$phase = if ($FromCD) { 'M4-JUEGO' } elseif ($LocalMusic) { 'M2' } else { 'M0' }
 if ($LocalMusic -and !$Image) {
     $Image = Join-Path (Split-Path -LiteralPath $PSScriptRoot) 'TOCA.nrg'
     if (!(Test-Path -LiteralPath $Image -PathType Leaf)) {
@@ -46,7 +46,22 @@ try {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $work
     }
     $notes += 'CD-ROM: ' + (@([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' }).Count)
-    if ($LocalMusic) {
+    if ($FromCD) {
+        $music = Join-Path (Split-Path -LiteralPath $PSScriptRoot) 'Music'
+        $manifest = Get-Content -LiteralPath (Join-Path $music 'manifest.json') -Raw | ConvertFrom-Json
+        $local = Join-Path $work 'NeoPatch/Music'
+        [IO.Directory]::CreateDirectory($local) | Out-Null
+        foreach ($t in 2..6) {
+            $name = 'track{0:D2}.wav' -f $t
+            $path = Join-Path $music $name
+            $entry = @($manifest.tracks | Where-Object { $_.Name -eq $name })
+            if ($entry.Count -ne 1 -or $entry[0].Hash -ne (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash) {
+                throw "Pista modificada o ausente: $name"
+            }
+            Copy-Item -LiteralPath $path -Destination $local
+        }
+        $notes += 'CD WAV OK'
+    } elseif ($LocalMusic) {
         Write-Host 'Verificando imagen y extrayendo las cinco pistas...'
         & (Join-Path $PSScriptRoot 'Extract-Music.ps1') -Image $Image -GameDir $work
         $notes += 'Extraccion completada'

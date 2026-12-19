@@ -47,6 +47,7 @@ static int sample(HANDLE drive,unsigned lba,unsigned char *out,unsigned char *sc
     }
     return 0;
 }
+#ifndef EXTRACT_CD
 static void inspect(HANDLE drive)
 {
     Disc before,after;
@@ -97,3 +98,72 @@ int main(void)
     printf("drives=%u complete\n",drives);
     return 0;
 }
+#else
+#include "cd_extract.h"
+typedef struct { HANDLE h; unsigned char *scratch; } Reader;
+static int raw(void *ctx,unsigned lba,unsigned n,unsigned char *out)
+{
+    Reader *r=ctx;
+    RAW_READ_INFO req={0};
+    req.DiskOffset.QuadPart=raw_offset(lba);
+    req.SectorCount=n;
+    req.TrackMode=CDDA;
+    DWORD got=0;
+    if (!DeviceIoControl(r->h,IOCTL_CDROM_RAW_READ,&req,sizeof req,r->scratch,n*2352,&got,NULL)) {
+        DWORD e=GetLastError();
+        printf("read error=%lu lba=%u sectors=%u\n",e,lba,n);
+        return (e==ERROR_MEDIA_CHANGED || e==ERROR_NOT_READY || e==ERROR_NO_MEDIA_IN_DRIVE) ? -1 : 0;
+    }
+    if (!read_ok(n,got)) return 0;
+    memcpy(out,r->scratch,got);
+    return 1;
+}
+static int extract(Reader *r,Disc *d)
+{
+    Disc current;
+    unsigned char a[16*2352],b[16*2352];
+    int swap=-1;
+    for (int t=2;t<=6;t++) {
+        unsigned lba=d->lba[t]+746;
+        int order;
+        if (!sample(r->h,lba,a,r->scratch) || !sample(r->h,lba,b,r->scratch) ||
+            memcmp(a,b,sizeof a) || !identify(a,t,&order) || (swap>=0 && order!=swap)) {
+            printf("verification failed track=%d\n",t);
+            return 0;
+        }
+        swap=order;
+    }
+    for (int t=2;t<=6;t++) {
+        if (!toc(r->h,&current) || !same_disc(d,&current)) return 0;
+        char path[32];
+        snprintf(path,sizeof path,"track%02d.wav",t);
+        printf("Extrayendo %s LBA=%u\n",path,d->lba[t]);
+        FILE *f=fopen(path,"wbx");
+        if (!f) return 0;
+        int ok=write_track(f,raw,r,t,d->lba[t],swap);
+        if (fclose(f) || !ok) return 0;
+    }
+    return toc(r->h,&current) && same_disc(d,&current);
+}
+int main(int argc,char **argv)
+{
+    setvbuf(stdout,NULL,_IONBF,0);
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
+    if (argc!=2 || strlen(argv[1])!=1 || argv[1][0]<'A' || argv[1][0]>'Z') return 2;
+    char device[]="\\\\.\\A:",root[]="A:\\";
+    root[0]=device[4]=argv[1][0];
+    if (GetDriveTypeA(root)!=DRIVE_CDROM) return 3;
+    HANDLE h=CreateFileA(device,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,NULL,OPEN_EXISTING,0,NULL);
+    if (h==INVALID_HANDLE_VALUE) { printf("open error=%lu\n",GetLastError()); return 4; }
+    Disc d;
+    Reader r={h,VirtualAlloc(NULL,16*2352,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE)};
+    int ok=r.scratch && toc(h,&d) && reference_disc(&d);
+    if (ok) {
+        printf("TOC compatible drive=%c\n",root[0]);
+        ok=extract(&r,&d);
+    } else puts("TOC incompatible o no disponible");
+    if (r.scratch) VirtualFree(r.scratch,0,MEM_RELEASE);
+    CloseHandle(h);
+    return ok ? 0 : 5;
+}
+#endif
