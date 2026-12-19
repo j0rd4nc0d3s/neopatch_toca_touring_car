@@ -1,5 +1,5 @@
-# Original Miles only. Use a disposable working directory and collect logs automatically.
-param([string]$GameDir, [switch]$Headless)
+# M0 or M2. Use a disposable working directory and collect logs automatically.
+param([string]$GameDir, [switch]$Headless, [switch]$LocalMusic, [string]$Image)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (!$GameDir) {
@@ -10,10 +10,22 @@ if (!$GameDir) {
     if ($pick.ShowDialog() -ne 'OK') { return }
     $GameDir = Split-Path -LiteralPath $pick.FileName
 }
-$target = Join-Path (Split-Path -LiteralPath $PSScriptRoot) ('ENVIAR-M0-' + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.zip')
+$phase = if ($LocalMusic) { 'M2' } else { 'M0' }
+if ($LocalMusic -and !$Image) {
+    $Image = Join-Path (Split-Path -LiteralPath $PSScriptRoot) 'TOCA.nrg'
+    if (!(Test-Path -LiteralPath $Image -PathType Leaf)) {
+        Add-Type -AssemblyName System.Windows.Forms
+        $disc = New-Object System.Windows.Forms.OpenFileDialog
+        $disc.Title = 'Selecciona la imagen original TOCA.nrg (sin montar)'
+        $disc.Filter = 'TOCA NRG|*.nrg'
+        if ($disc.ShowDialog() -ne 'OK') { return }
+        $Image = $disc.FileName
+    }
+}
+$target = Join-Path (Split-Path -LiteralPath $PSScriptRoot) ("ENVIAR-$phase-" + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.zip')
 $zip = [IO.Compression.ZipFile]::Open($target,'Create')
 $work = $null
-$notes = @('M0 - Miles original')
+$notes = @("NeoPatch $phase")
 try {
     $exe = Join-Path $GameDir 'tourcars.exe'
     if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba') {
@@ -34,7 +46,12 @@ try {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $work
     }
     $notes += 'CD-ROM: ' + (@([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' }).Count)
-    Write-Host 'Prueba de referencia. No cierres la consola. Sal del juego desde el menu.'
+    if ($LocalMusic) {
+        Write-Host 'Verificando imagen y extrayendo las cinco pistas...'
+        & (Join-Path $PSScriptRoot 'Extract-Music.ps1') -Image $Image -GameDir $work
+        $notes += 'Extraccion completada'
+    }
+    Write-Host 'No cierres la consola. Sal del juego desde el menu.'
     $proc = Start-Process -FilePath (Join-Path $work 'tourcars.exe') -WorkingDirectory $work -ArgumentList '"." "." 0' -Wait -PassThru
     $notes += "Salida: $($proc.ExitCode)"
 } catch {

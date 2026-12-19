@@ -366,3 +366,18 @@ Lee los límites de DAOX y los coteja con CUEX. La prueba local cotejó por SHA-
 el PCM de cada WAV con el intervalo independiente de la tabla anterior y comprobó
 la reutilización de las cinco salidas. No se distribuye el PCM. Quedan pendientes
 otras variantes de imagen, casos sintéticos adicionales y la escucha en Windows.
+
+### M0 en Windows y prueba M2
+
+El 19 de diciembre, Windows enumeró dos unidades CD-ROM. Miles devolvió identificadores
+válidos y el juego consultó las pistas 2, 4 y 2 (menú, Silverstone y menú).
+Los tres intervalos fueron [0,0]. En 0x47a268 el juego abandona la petición si la
+diferencia es cero. No hubo play. Se observaron dos órdenes de volumen 70.
+La traza no demuestra qué disco estaba montado ni por qué falló la consulta.
+
+M2 conserva esa selección y ofrece los tiempos del disco en milisegundos desde LBA 0.
+El reproductor de prueba usa cuatro bloques de 50 ms y ganancia local lineal 0–127,
+pendiente de comparación auditiva. La prueba Wine con silencio agotó inicialmente
+el plazo de parada durante el arranque en frío. Esperando que waveOut esté listo
+antes de parar, pasaron los dos ciclos. Falta validar la salida rápida durante la
+inicialización en Windows. El lanzador privado retira los WAV junto a la copia temporal.

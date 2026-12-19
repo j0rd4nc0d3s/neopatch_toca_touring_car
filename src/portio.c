@@ -467,7 +467,10 @@ static void apply_patches(const char *exe_path, const char *ini_path)
     for (i = 0; i < tf_nbuilds && !any; i++)
         for (j = 0; j < tf_builds[i].npatches; j++)
             if (GetPrivateProfileIntA("toca-fix", tf_builds[i].patches[j].ini_key, 0, ini_path) != 0) { any = 1; break; }
-#ifdef MUSIC_TRACE
+#ifdef MUSIC_LOCAL
+    int music_enabled = GetPrivateProfileIntA("toca-fix", "Music", 0, ini_path) == 1;
+    if (music_enabled) any = 1;
+#elif defined(MUSIC_TRACE)
     if (g_opt_log) any = 1;
 #endif
     if (!any) {
@@ -500,8 +503,12 @@ static void apply_patches(const char *exe_path, const char *ini_path)
         return;
     }
     logf_("patches: %s\r\n", b->label);
-#ifdef MUSIC_TRACE
+#if defined(MUSIC_TRACE) || defined(MUSIC_LOCAL)
+#ifdef MUSIC_LOCAL
+    if (music_enabled) {
+#else
     if (g_opt_log) {
+#endif
         extern void music_trace_install(void);
         music_trace_install();
     }

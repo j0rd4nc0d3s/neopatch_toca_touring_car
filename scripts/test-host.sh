@@ -9,3 +9,5 @@ gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" \
 "$OUT"
 gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/music_test.c
 "$OUT"
+gcc -std=c99 -Wall -Wextra -Werror -o "$OUT" tests/music_pcm_test.c
+"$OUT"

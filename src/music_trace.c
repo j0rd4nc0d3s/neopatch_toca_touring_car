@@ -1,4 +1,4 @@
-/* Private M0 build, 32-bit Miles ABI. Never replace playback in this probe. */
+/* Private M0/M2 builds, 32-bit Miles ABI. */
 #include <windows.h>
 #include "music_trace.h"
 extern void tf_log_str(const char *);
@@ -17,34 +17,70 @@ static DWORD record(const char *event,DWORD a,DWORD b,DWORD result)
     SetLastError(last);
     return result;
 }
+#ifdef MUSIC_LOCAL
+#include "music_pcm.h"
+extern int wave_ready(void);
+extern DWORD wave_status(void), wave_stop(void), wave_play(int);
+extern void wave_volume(DWORD);
+static int token;
+#define LOCAL_ID ((DWORD)(uintptr_t)&token)
+#endif
 static DWORD WINAPI status_cb(DWORD h)
 {
+#ifdef MUSIC_LOCAL
+    if (h==LOCAL_ID) return record("status",h,0,wave_status());
+#endif
     return record("status",h,0,((One)original[0])(h));
 }
 static DWORD WINAPI volume_cb(DWORD h,DWORD v)
 {
+#ifdef MUSIC_LOCAL
+    if (h==LOCAL_ID) { wave_volume(v); return record("volume",h,v,v); }
+#endif
     return record("volume",h,v,((Two)original[1])(h,v));
 }
 static void WINAPI close_cb(DWORD h)
 {
+#ifdef MUSIC_LOCAL
+    if (h==LOCAL_ID) { record("close",h,0,wave_stop()); return; }
+#endif
     ((void (WINAPI *)(DWORD))original[2])(h);
     record("close",h,0,0);
 }
 static DWORD WINAPI stop_cb(DWORD h)
 {
+#ifdef MUSIC_LOCAL
+    if (h==LOCAL_ID) return record("stop",h,0,wave_stop());
+#endif
     return record("stop",h,0,((One)original[3])(h));
 }
 static void WINAPI info_cb(DWORD h,DWORD track,DWORD *start,DWORD *end)
 {
+#ifdef MUSIC_LOCAL
+    if (h==LOCAL_ID) {
+        int ok=track>=2 && track<=6;
+        if (start) *start=ok ? track_ms(track) : 0;
+        if (end) *end=ok ? track_ms(track+1) : 0;
+        record("track/start/end",track,start ? *start : 0,end ? *end : 0);
+        return;
+    }
+#endif
     ((Four)original[4])(h,track,start,end);
     record("track/start/end",track,start ? *start : 0,end ? *end : 0);
 }
 static DWORD WINAPI play_cb(DWORD h,DWORD start,DWORD end)
 {
+#ifdef MUSIC_LOCAL
+    if (h==LOCAL_ID) return record("play",start,end,wave_play(track_range(start,end)));
+#endif
     return record("play",start,end,((Three)original[5])(h,start,end));
 }
 static DWORD WINAPI open_cb(DWORD drive)
 {
+#ifdef MUSIC_LOCAL
+    if (!drive && wave_ready()) return record("local-open",drive,0,LOCAL_ID);
+    tf_log_str("music: incomplete set, using Miles\r\n");
+#endif
     return record("open",drive,0,((One)original[6])(drive));
 }
 
@@ -77,5 +113,9 @@ void music_trace_install(void)
         tf_log_str("music: group rolled back\r\n");
         return;
     }
+#ifdef MUSIC_LOCAL
+    tf_log_str("music: M2 local WAV enabled\r\n");
+#else
     tf_log_str("music: M0 original Miles, tracing 7 imports\r\n");
+#endif
 }
