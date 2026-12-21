@@ -38,7 +38,8 @@ param(
     [string]$MusicSource,
     [switch]$SkipPatch,
     [switch]$Yes,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [string]$XidiPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -320,6 +321,9 @@ if (Test-Path -LiteralPath $ini) {
     $inFix = $false
     foreach ($line in Get-Content -LiteralPath $ini) {
         if ($line -match '^\s*\[([^\]]+)\]') { $inFix = $Matches[1].Trim() -eq 'toca-fix' }
+        elseif ($inFix -and $line -match '^\s*Xidi\s*=') {
+            $current['Xidi'] = if ($line -match '^\s*Xidi\s*=\s*1\s*$') { '1' } else { '0' }
+        }
         elseif ($inFix -and $line -match '^\s*(\w+)\s*=\s*(\d+)') { $current[$Matches[1]] = $Matches[2] }
     }
 }
@@ -388,6 +392,18 @@ if ($dd -notin @('0','1','3')) { $dd = '0' }
 $opts.DrawDistance   = [int](Ask-Choice 'Distancia de dibujado: 0 = original, 1 = x2,5, 3 = x3' @('0','1','3') $dd)
 $opts.OpponentDetail = [int](Ask-YesNo 'Rivales con modelo detallado a mas distancia?' ((Get-Default 'OpponentDetail') -eq '1'))
 $opts.OpponentGrid   = [int](Ask-YesNo 'Hasta 16 rivales detallados a la vez (si hay tirones en la salida, responde n)?' ((Get-Default 'OpponentGrid') -eq '1'))
+
+# El mando es independiente de las opciones graficas.
+$previousXidi = (Get-Default 'Xidi') -eq '1'
+$opts.Xidi = [int]$previousXidi
+if ($XidiPath -or (Ask-YesNo 'Activar mando Xbox con vibracion? Necesitas Xidi v5.0.0 Win32' $previousXidi)) {
+    if ((Get-FileHash -LiteralPath $GameExe -Algorithm SHA256).Hash -eq '8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba') {
+        . (Join-Path $PSScriptRoot 'Install-Xidi.ps1')
+        if (Install-Xidi $XidiPath (Join-Path $PSScriptRoot 'xidi/Xidi.ini') $GameDir) {
+            $opts.Xidi = 1
+        } else { Warn 'Se conserva el ajuste anterior del mando.' }
+    } else { Warn 'El mando requiere tourcars.exe 1.1a reconocido.' }
+} else { $opts.Xidi = 0 }
 
 # toca_fix.ini: solo cambian las opciones preguntadas; el resto (Log, comentarios...) se conserva.
 # Si no existe, se parte del toca_fix.ini de ejemplo que acompana al instalador.

@@ -74,6 +74,19 @@ def main(argv):
     except (OSError, ValueError, struct.error) as error:
         parser.error(str(error))
     sha, patches = parse_table(open(TABLE, encoding='utf-8').read())
+    # Check every Xidi dispatch as well as the four WinMM call sites.
+    with open(os.path.join(HERE, '..', 'src', 'xidi_ffb.c'), encoding='utf-8') as f:
+        probes = re.findall(r'P\((0x[0-9a-f]+),"([^"]+)",(\d+),(\d+),(\w+)\)', f.read())
+    if len(probes) != 6:
+        parser.error('unexpected Xidi hook count')
+    for addr, data, skip, tail, fn in probes:
+        code = bytes.fromhex(data.replace('\\x', ''))
+        if int(skip) + int(tail) != 5 or len(code) != 6:
+            parser.error('invalid Xidi dispatch ' + addr)
+        patches.append(('Xidi-' + fn, int(addr, 16), len(code), code))
+    for va in (0x4933e0, 0x4924d3, 0x492709, 0x492fda):
+        slot = 0x6364d0 if va == 0x4933e0 else 0x6364d4
+        patches.append(('Xidi-winmm', va, 6, b'\xff\x15' + struct.pack('<I', slot)))
     ok = True
     got = hashlib.sha256(exe).hexdigest()
     if got != sha:

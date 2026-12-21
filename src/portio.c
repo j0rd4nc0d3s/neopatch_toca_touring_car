@@ -34,6 +34,8 @@
 #include "patchtab.h"
 #include "race.h"
 #include "sha256.h"
+#include "xidi.h"
+#include "xidi_policy.h"
 
 #define LOG_NAME      "toca_portio.log"
 #define SUMMARY_NAME  "toca_portio_summary.log"
@@ -458,7 +460,10 @@ static void apply_patches(const char *exe_path, const char *ini_path)
     char hex[65];
     const TfBuild *b;
     size_t i, j;
-    int any = 0;
+    char xidi_value[8];
+    GetPrivateProfileStringA("toca-fix","Xidi","0",xidi_value,sizeof xidi_value,ini_path);
+    int use_xidi=xidi_enabled(xidi_value);
+    int any = use_xidi;
     int on[MAX_PATCHES];
     TfDecision d[MAX_PATCHES];
     uint8_t *stubs[MAX_PATCHES];
@@ -513,6 +518,9 @@ static void apply_patches(const char *exe_path, const char *ini_path)
         music_trace_install();
     }
 #endif
+    if (use_xidi && size==790016 &&
+        !strcmp(hex,"8ce25f70a2cb7b24be7235ffd61ed5e1b2306fb6700cec9c9c4691948b1edfba"))
+        xidi_install(g_opt_log);
     if (b->npatches > MAX_PATCHES) {
         logf_("patches: table too large (%u), nothing patched\r\n", (unsigned)b->npatches);
         return;
@@ -589,6 +597,12 @@ __declspec(dllexport) HRESULT WINAPI
 DirectInputCreateA(HINSTANCE hinst, DWORD version, LPVOID *out, LPVOID outer)
 {
     static PFN_DICREATEA real;
+    TfCreate create=xidi_create();
+    if (create) {
+        HRESULT hr=create(hinst,version,out,outer);
+        logf_("Xidi: DirectInputCreateA version=%lx hr=%08lx\r\n",version,(DWORD)hr);
+        return hr;
+    }
     if (!real) {
         char p[MAX_PATH + 16];
         HMODULE h;

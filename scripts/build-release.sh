@@ -32,6 +32,9 @@ cp installer/Install-TocaFix.bat installer/Install-TocaFix.ps1 installer/Extract
 # Music extractor called by the installer (it reads the user's own CD or image; no audio is shipped).
 cp build/cd_extract.exe "$stage/cd_extract.exe"
 cp build/dinput.dll "$stage/dinput.dll"
+mkdir -p "$stage/xidi"
+cp installer/xidi/Xidi.ini "$stage/xidi/"
+cp installer/Install-Xidi.ps1 "$stage/"
 cp installer/toca_fix.ini "$stage/toca_fix.ini"
 
 # Self-test: portio_test.exe needs dinput.dll next to it.
@@ -58,7 +61,13 @@ cp README.md README.es.md LICENSE CHANGELOG.md "$stage/"
 
 # Fixed timestamps (the commit date) and sorted order.
 epoch="$(git log -1 --format=%ct 2>/dev/null || date +%s)"
-find "$stage" -exec touch -h -d "@${epoch}" {} +
+export TZ=UTC
+if [[ "$(uname -s)" == Darwin ]]; then
+  stamp=$(date -r "$epoch" +%Y%m%d%H%M.%S)
+else
+  stamp=$(date -d "@$epoch" +%Y%m%d%H%M.%S)
+fi
+find "$stage" -exec touch -h -t "$stamp" {} +
 (cd dist/stage && find "$name" -type f | LC_ALL=C sort | zip -X -q "../${name}.zip" -@)
 rm -rf dist/stage
 
