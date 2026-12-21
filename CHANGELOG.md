@@ -8,6 +8,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.4.0] - Unreleased
+
+### English
+
+- Optional Xbox support for TOCA 1.1a through the user's Xidi v5.0.0 Win32 DLL. The supplied profile maps the left stick, combined triggers and D-pad. Set `Xidi=1` to enable it.
+- Original DirectInput force feedback drives rumble. NeoPatch retries invalid zero-time initial effects and limits excessive sine magnitudes on Xidi virtual devices. Native 50 ms impacts play for 150 ms with a square-root intensity curve on Xidi controllers. No logging or separate feedback setting is required.
+
+### Español
+
+- Soporte opcional de mando Xbox para TOCA 1.1a con la DLL Win32 de Xidi v5.0.0 del usuario. El perfil incluido configura el stick izquierdo, los gatillos combinados y la cruceta. Se activa con `Xidi=1`.
+- La vibración procede de los efectos DirectInput originales. NeoPatch reintenta los efectos iniciales rechazados por tiempos nulos y limita las magnitudes sinusoidales excesivas en dispositivos virtuales Xidi. Los impactos de 50 ms se reproducen durante 150 ms con una curva de intensidad de raíz cuadrada en mandos Xidi. Funciona sin activar registros ni opciones adicionales.
+
 ## [1.3.2] - 2026-12-19
 
 ### English

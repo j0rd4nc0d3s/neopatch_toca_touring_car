@@ -23,7 +23,7 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
 
 | Parte | Qué hace |
 |---|---|
-| `dinput.dll` | Una pequeña librería que se coloca junto a `tourcars.exe`. El juego la carga (pide `dinput.dll`) y emula esas instrucciones prohibidas, así que el juego ya no se cierra. Todo lo demás lo pasa al DirectInput real de Windows. En una versión reconocida de `tourcars.exe` (comprobada por SHA-256) puede además aplicar pequeños parches en memoria con los bytes comprobados, cada uno activado por una opción de `toca_fix.ini`. |
+| `dinput.dll` | Una pequeña librería que se coloca junto a `tourcars.exe`. El juego la carga (pide `dinput.dll`) y emula esas instrucciones prohibidas, así que el juego ya no se cierra. Por defecto usa DirectInput de Windows. Opcionalmente permite usar un mando Xbox con Xidi. En una versión reconocida de `tourcars.exe` (comprobada por SHA-256) puede además aplicar pequeños parches en memoria con los bytes comprobados, cada uno activado por una opción de `toca_fix.ini`. |
 | `Install-TocaFix.bat` / `.ps1` | Un instalador guiado. Localiza el juego, copia los ficheros que faltan desde tu CD/ISO, ejecuta el parche 1.1a que aportas tú, instala `dinput.dll`, opcionalmente recupera la música original de tu CD o imagen, escribe `toca_fix.ini` y crea un acceso directo con el icono del juego. |
 | `Extract-CD.ps1` + `cd_extract.exe` | Los usa el instalador para copiar la música de tu CD original, de una imagen NRG o BIN/CUE o de una carpeta con tus WAV. Comprueba que son las pistas de TOCA antes de escribir nada. No se incluye ninguna música. |
 | `toca_fix.ini` | [Opciones y valores admitidos](#opciones-toca_fixini). Trae los valores recomendados, que el instalador propone en cada pregunta. Si falta una opción, la DLL la deja desactivada. |
@@ -50,8 +50,8 @@ Windows 95/98 dejaba que los programas hablaran directamente con la tarjeta grá
    2. *¿Dónde está el CD?* Confirma la unidad detectada o elige en la ventana la unidad de CD o la ISO montada.
    3. *¿Qué idiomas de voces instalar?* Ofrece los que existen en tu disco.
    4. *¿Aplicar el parche 1.1a?* Si dices que sí, elige en la ventana el parche que has descargado; se abre su instalador y lo sigues.
-   5. *¿Jugar sin el CD?* Mira [Jugar sin el disco](#jugar-sin-el-disco-disclessmode-opcional). *¿Recuperar la música original?* Elige 1 (CD original), 2 (imagen NRG o el `.cue` de un BIN/CUE, en una ventana) o 3 (carpeta de WAV, en una ventana). Mira [Música](#música-music-opcional). Después pregunta por cada mejora: 16:9, 60 FPS, lluvia, distancia de dibujado y detalle de los rivales. Mira [Opciones](#opciones-toca_fixini).
-   - En cada pregunta, Enter acepta la propuesta: el valor que ya tenga tu `toca_fix.ini` (si falta una opción, cuenta como desactivada) o, en una instalación nueva, el recomendado (todo activado y distancia ×3). *Jugar sin el CD* solo se propone si la carpeta del juego está completa.
+   5. *¿Jugar sin el CD?* Mira [Jugar sin el disco](#jugar-sin-el-disco-disclessmode-opcional). *¿Recuperar la música original?* Elige 1 (CD original), 2 (imagen NRG o el `.cue` de un BIN/CUE, en una ventana) o 3 (carpeta de WAV, en una ventana). Mira [Música](#música-music-opcional). Después pregunta por cada mejora: 16:9, 60 FPS, lluvia, distancia de dibujado y detalle de los rivales. También puedes activar el mando Xbox con Xidi. Mira [Opciones](#opciones-toca_fixini).
+   - En cada pregunta, Enter acepta la propuesta: el valor que ya tenga tu `toca_fix.ini` (si falta una opción, cuenta como desactivada) o, en una instalación nueva, el recomendado (mejoras gráficas activadas, distancia ×3 y mando Xbox desactivado). *Jugar sin el CD* solo se propone si la carpeta del juego está completa.
    6. *¿Crear también un acceso directo en el escritorio?* Opcional.
    - Siempre que el instalador vaya a **reemplazar** un fichero, pregunta si quieres conservar una copia `.bak` (por defecto: sí).
 6. **Listo.** Arranca el juego con el acceso directo **TOCA Touring Cars** que ha creado el instalador (no con `tourcars.exe` directamente: el juego necesita sus argumentos de arranque; si no, muestra *"You cannot run the TourCars.exe program directly !"*).
@@ -72,6 +72,7 @@ Edita `toca_fix.ini` junto a `tourcars.exe` con el juego cerrado. Usa una línea
 
 | Opción | Valores admitidos | Efecto |
 | --- | --- | --- |
+| `Xidi` | `0` / `1` | Mando Xbox y vibración con Xidi v5.0.0 Win32. Opcional, solo 1.1a. |
 | `Log` | `0` / `1` | Desactiva o activa el diagnóstico. Cada arranque con registro sobrescribe `toca_portio.log`. |
 | `DisclessMode` | `0` / `1` | Con CD o sin CD. Consulta los requisitos del acceso directo más abajo. |
 | `Music` | `0` / `1` | Sin música o con la música original desde `NeoPatch\Music`. Solo con el exe 1.1a. |
@@ -148,6 +149,22 @@ SystemHookFlags = gdi
 
 La [configuración de referencia del PC de pruebas](docs/examples/dgVoodoo.conf.example) conserva todos los ajustes usados en 4K, incluido el filtrado anisotrópico 16×. Para probarla, guarda una copia de tu configuración y copia el ejemplo junto a `tourcars.exe` con el nombre `dgVoodoo.conf`. Ajusta `Resolution` en `[DirectX]` a tu pantalla.
 
+## Mando Xbox y vibración (opcional)
+
+En TOCA 1.1a, NeoPatch usa los efectos de fuerza originales del juego para generar vibración mediante Xidi. Mantiene la respuesta de dirección del juego. Las pruebas en Windows 11 con un mando Xbox Series X confirmaron la cruceta y la vibración en pianos, salidas de pista e impactos.
+
+Los impulsos de impacto de 50 ms duran 150 ms en el mando. Los golpes suaves se sienten más y los más fuertes conservan su intensidad máxima. Un roce puede no vibrar si TOCA no genera un impulso. La adaptación no cambia los daños, la física ni la vibración de las superficies.
+
+1. Descarga y extrae [Xidi v5.0.0](https://github.com/samuelgr/Xidi/releases/tag/v5.0.0) por separado. NeoPatch incluye el perfil de controles y el instalador comprueba la huella de la DLL Win32 de esa versión.
+2. En el instalador responde **sí** a la pregunta del mando y selecciona **`Win32\Xidi.32.dll`**. Si ya hay un perfil personalizado, puedes conservarlo. Para instalar a mano, copia esa DLL y el `xidi\Xidi.ini` del ZIP de NeoPatch junto a `tourcars.exe`. Añade `Xidi=1` en la sección `[toca-fix]` de `toca_fix.ini`. **Conserva el `dinput.dll` de NeoPatch.** Evita los proxies `dinput.dll`, `dinput8.dll` y `winmm.dll` de Xidi.
+3. Conecta el mando antes de arrancar. En el juego elige joystick, dirección y aceleración analógicas. Prueba sensibilidad **Baja** si el giro es muy rápido.
+
+El stick izquierdo dirige, RT acelera y LT frena. Ambos gatillos comparten eje y se compensan si se pulsan a la vez. La cruceta envía las flechas del teclado incluso durante la carrera. Los gatillos también pueden mover el cursor en los menús.
+
+**Actualizar desde RC1, RC2 o RC3.** Sustituye la DLL de NeoPatch y usa el perfil incluido para desactivar el registro de Xidi. Conserva `Xidi=1`, pon `Log=0` y elimina la antigua línea `XidiRetryFFB`. Las correcciones de vibración se aplican automáticamente.
+
+Si falta la DLL o falla la carga, se usan las API de Windows. Con varios dispositivos comprueba a cuál llegan los efectos. Para diagnosticar, prueba solo con el Xbox y activa temporalmente `Log=1` para consultar `toca_portio.log`. Para volver al comportamiento anterior, cierra el juego, pon `Xidi=0` y reinicia. Puedes retirar `Xidi.32.dll` y `Xidi.ini` si los añadiste para esta opción o restaurar sus copias anteriores.
+
 ## Jugar con mejores gráficos (dgVoodoo)
 
 Es un paso manual que el instalador no hace. Descarga dgVoodoo2 de su propia página y copia `DDraw.dll`, `D3DImm.dll` y `dgVoodoo.conf` junto a `tourcars.exe`. Hazlo **después** de ejecutar el instalador. Se han probado resoluciones como 1600x1200.
@@ -217,7 +234,7 @@ build.sh               compila build/dinput.dll, build/cd_extract.exe y build/po
 ### Notas técnicas
 
 - Causa raíz: `tourcars.exe` programa la paleta DAC de la VGA (puertos `0x3C7`/`0x3C8`/`0x3C9`; por ejemplo la rutina de lectura de paleta en la VA `0x49EA8A` falla en `0x49EA9E`) y sondea el retrazado vertical (puerto `0x3DA`, VA `0x482B96` y `0x49CFF7`). Windows NT lanza `STATUS_PRIVILEGED_INSTRUCTION`. Firma de WER: `tourcars.exe`, offset de fallo `0x0009ea9e`, excepción `0xc0000096`.
-- `dinput.dll` instala un manejador vectorizado de excepciones que emula la instrucción contra un pequeño modelo del DAC VGA y del registro de estado (retrazado falso a 60 Hz) y continúa. `DirectInputCreateA` se reenvía a `SysWOW64\dinput.dll`.
+- `dinput.dll` instala un manejador vectorizado de excepciones que emula la instrucción contra un pequeño modelo del DAC VGA y del registro de estado (retrazado falso a 60 Hz) y continúa. Por defecto `DirectInputCreateA` se reenvía a `SysWOW64\dinput.dll`.
 - La comprobación de "CD presente" (versión parcheada, VA `0x4687D2`): `present = (argv[0] != argv[1]) && GetDriveTypeA("<primer carácter de argv[1]>:\") == DRIVE_CDROM`. Solo mira el *tipo* de unidad, no el medio.
 - Línea de arranque que usa el setup original: `"<GameDir>\Tourcars.exe" "<GameDir>" "<CDPath>" <CardHintIndex>` (exactamente tres elementos en la v1.0; la versión 1.1a admite también un cuarto, `BILINEAR_CARS`).
 - Se vieron dos versiones: la del CD (marca de tiempo PE 1998-01-23) y la parcheada 1.1a (1998-01-14), del mismo tamaño, con código distinto y el mismo código VGA. La v1.0 (788.480 bytes) es lo que el instalador considera "aún sin parchear".

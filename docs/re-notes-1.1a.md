@@ -488,3 +488,89 @@ estático. La importación de una carpeta de WAV no se ha probado en Windows.
 - Music: the user reports that it works on several circuits with the 1.3.0 install. The circuits were not listed, so track 5 (Thruxton, Croft) is still not individually confirmed by a log.
 - 30 vs 60 FPS: the user finds the game enjoyable at both rates. This is a subjective report, not a controlled comparison of wet handling, so physics equivalence is still not claimed.
 - The development prototypes (Extract-Music.ps1, Music-M0.ps1, Probe-CD.ps1, build-music-m0..m5.sh, tests/music-extract.ps1) were removed; the M0–M5 sections above describe them for history.
+
+## 2026-12-21 · A2, ensayo de entrada y force feedback
+
+[Diseño y direcciones](superpowers/specs/2026-12-21-xidi-a2-design.md).
+En 1.1a, 0x472F4B sondea WinMM antes de la posible reinicialización en 0x472F60.
+La creación DirectInput 5 de 0x49325E puede llegar después. La primera llamada a cualquiera
+de las tres funciones decide el proveedor. En la compilación normal, Xidi ausente del INI
+o desactivado deja intactas las entradas de WinMM.
+
+El arnés tests/xidi_win32.c usa una imagen sintética para las importaciones y una ventana
+de prueba para DirectInput. En Wine con Xidi.32.dll Win32 v5.0.0, el ID 0 de WinMM y el
+primer dispositivo DirectInput del ensayo correspondieron a Xidi Virtual Controller 1.
+QueryInterface Device2A, formato c_dfDIJoystick, cooperativo 9, autocentrado 1, deadzone
+5000 y Acquire devolvieron S_OK. Los tres perfiles B, C y D dieron el mismo resultado al
+reproducir la inicialización de 0x47EB58 con dos ejes, dirección nula y ganancia 10000.
+
+| CreateEffect | Campo inicial del juego | HRESULT inicial | Segundo ensayo en el arnés | HRESULT |
+|---|---|---|---|---|
+| ConstantForce | dwDuration = 0 | 0x80070057 | dwDuration = 1000 µs | S_OK |
+| Sine | dwPeriod = 0, duración infinita | 0x80070057 | dwPeriod = 1000 µs | S_OK |
+
+Con esos objetos, SetParameters con 0x20000141 y 0x20000100 y Stop devolvieron S_OK
+a intensidad cero. El ensayo cambia una sola magnitud temporal de inicialización por efecto.
+A–E conservan los parámetros originales. El rechazo inicial explica por qué podría haber
+entrada sin vibración. Falta observar las llamadas del propio juego en Windows 11 y probar
+la respuesta física. Ningún resultado de Wine acredita ausencia de regresiones audiovisuales.
+
+Para reproducir el ensayo usar scripts/test-xidi-wine.sh con WINE apuntando al ejecutable
+Wine y la ruta de Win32/Xidi.32.dll como argumento opcional. Sin DLL externa prueba solo
+proveedores simulados y retorno al sistema. La compilación privada añade -DXIDI_TRACE
+a EXTRA_CFLAGS y requiere Log=1 para observar las llamadas COM. No distribuir esa variante.
+
+### Perfil privado F · 2026-12-21
+
+Solo con XIDI_TRACE, Log=1, Xidi=1 y XidiRetryFFB=1. En las dos llamadas de creación
+verificadas, si el resultado original es E_INVALIDARG y no hay objeto, comprobar con
+GetDeviceInfo el GUID de instancia virtual Xidi v5 (producto 1–4, proveedor FFFF,
+sufijo XIDIVC y dos ceros). Reintentar una vez sobre copias de DIEFFECT y, para Sine,
+DIPERIODIC. Corregir únicamente el tiempo inicial nulo a 1000 µs con amplitud cero.
+No cambiar SetParameters ni Stop. Sin la clave se conserva la observación A–E.
+
+El arnés Win32 ejecutó el propio reintento de F en Wine con la plantilla de C y
+Xidi.32.dll v5.0.0. Ambos reintentos, inicio a intensidad cero y parada dieron S_OK.
+La prueba también verifica que no se alteran las estructuras originales, que un GUID
+distinto no se reconoce y que el proveedor de sistema y el perfil apagado no reintentan.
+Pendientes el juego real, respuesta del mando y regresiones audiovisuales en Windows 11.
+
+### Windows 11 · F y candidata privada RC1
+
+El usuario confirmó gatillos, vibración en pianos y fuera de pista, vídeos, música y 60 FPS.
+Los registros de F muestran cuatro reintentos correctos y 27 Stop con éxito. De las muestras
+sinusoidales, 34 fueron aceptadas (1314–9651) y siete rechazadas (10925–14818).
+RC1 limita la magnitud a 10000 en una copia de la actualización del efecto sinusoidal
+virtual identificado. El arnés con Xidi v5 comprobó mediante GetParameters los casos
+9651, 10000, 10001, 10925 y 14818 sin descarga física. Mantiene el INI de NeoPatch de F.
+El nuevo installer/xidi/Xidi.ini envía flechas con la cruceta también durante la carrera.
+Pendientes navegación real, cambio de foco y vibración de RC1 en Windows.
+
+### Integración 1.4.0
+
+El usuario confirmó la cruceta y la conducción de RC1 en Windows 11. El registro de RC1
+contiene 41 límites de intensidad, 111 actualizaciones muestreadas y 68 paradas con éxito.
+La dirección seguía siendo reactiva en Baja y se decidió conservar la respuesta original.
+
+La compilación normal solo requiere Xidi=1 y la DLL Win32. Se retiran las sondas privadas,
+XIDI_TRACE y XidiRetryFFB. Se conservan las dos creaciones en 0x47EC06 y 0x47ECAA,
+las actualizaciones en 0x47ED3A y 0x47EDBF y las liberaciones en 0x47EED5 y 0x47EF0A. Los seis bloques
+de seis bytes de src/xidi_ffb.c terminan en la dirección de retorno original. Se verifican
+con scripts/verify-patches.py. La dirección del stick y los ajustes de conducción siguen
+en manos de TOCA. El arnés de Wine prueba creación y lectura de magnitudes sin vibración
+física. El usuario confirmó el funcionamiento de la compilación final con los impactos
+de RC3 en Windows 11 el 21 de diciembre de 2026 (Xbox Series X y RTX 5070 Ti).
+
+### Impactos de RC3 en 1.4.0
+
+El juego envía un impulso constante desde 0x40FEB2. En RC2 el usuario percibió mejor
+los choques frontales al pasar de 50 a 150 ms. En RC3 mejoraron también los alcances.
+Se registraron seis actualizaciones aceptadas. No se pudo asignar cada una a un contacto
+físico concreto. No se añaden órdenes para roces que TOCA no traduzca a fuerza.
+
+La DLL normal aplica la duración de RC2 y la intensidad de RC3 solo al impulso de 50000 µs
+con flags 0x20000141 de un efecto constante virtual identificado. Sobre una copia aplica
+signo(m) × redondeo(√(10000 × |m|)) en el intervalo nominal, conservando cero y extremos.
+El descriptor original y la dirección quedan intactos. Se retiraron los registros por
+impacto y las macros de compilación experimentales. El arnés verifica los seis valores
+de RC2, simetría y monotonía, y consulta la duración en Xidi con fuerza cero.
